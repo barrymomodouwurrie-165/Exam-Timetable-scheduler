@@ -227,23 +227,31 @@ const SettingsPage = () => {
   const [earlyFirst, setEarlyFirst] = useState(true);
   const [heavySeparate, setHeavySeparate] = useState(true);
 
+  //
   const [classes, setClasses] = useState([
-    { id: 1, name: "Class 1" },
-    { id: 2, name: "Class 2" },
+    // Junior school
+    { id: 1, name: "Grade 7" },
+    { id: 2, name: "Grade 8" },
+    { id: 3, name: "Grade 9" },
+    // Senior school
+    { id: 4, name: "Science" },
+    { id: 5, name: "Arts" },
+    { id: 6, name: "Commerce" },
+    { id: 7, name: "Agric" },
+    { id: 8, name: "Technical" },
+    { id: 9, name: "Home Science" },
   ]);
+
+  const JUNIOR = [1, 2, 3];
+  const SENIOR = [4, 5, 6];
+  const ALL = [1, 2, 3, 4, 5, 6];
   const [subjects, setSubjects] = useState([
-    {
-      id: 11,
-      name: "English",
-      cls: [1, 2],
-      tog: true,
-      core: true,
-      heavy: false,
-    },
+    // Both junior and senior
+    { id: 11, name: "English", cls: ALL, tog: true, core: true, heavy: false },
     {
       id: 12,
       name: "Mathematics",
-      cls: [1, 2],
+      cls: ALL,
       tog: false,
       core: true,
       heavy: true,
@@ -251,10 +259,183 @@ const SettingsPage = () => {
     {
       id: 13,
       name: "Civic Education",
-      cls: [1, 2],
+      cls: ALL,
       tog: false,
       core: true,
       heavy: true,
+    },
+    { id: 14, name: "French", cls: ALL, tog: false, core: false, heavy: false },
+
+    {
+      id: 16,
+      name: "Agricultural Science",
+      cls: ALL,
+      tog: false,
+      core: false,
+      heavy: false,
+    },
+    { id: 17, name: "ICT", cls: ALL, tog: false, core: false, heavy: false },
+    {
+      id: 18,
+      name: "Islamic Studies",
+      cls: ALL,
+      tog: false,
+      core: false,
+      heavy: false,
+    },
+    {
+      id: 19,
+      name: "Christian Religious Studies",
+      cls: ALL,
+      tog: false,
+      core: false,
+      heavy: false,
+    },
+
+    {
+      id: 22,
+      name: "Social and Environmental Studies",
+      cls: JUNIOR,
+      tog: false,
+      core: false,
+      heavy: false,
+    },
+    {
+      id: 23,
+      name: "Home Economics",
+      cls: JUNIOR,
+      tog: false,
+      core: false,
+      heavy: false,
+    },
+    {
+      id: 24,
+      name: "Business Studies",
+      cls: JUNIOR,
+      tog: false,
+      core: false,
+      heavy: false,
+    },
+    {
+      id: 25,
+      name: "Creative Arts",
+      cls: JUNIOR,
+      tog: false,
+      core: false,
+      heavy: false,
+    },
+    {
+      id: 26,
+      name: "Physical and Health Education",
+      cls: JUNIOR,
+      tog: false,
+      core: false,
+      heavy: false,
+    },
+
+    {
+      id: 31,
+      name: "Biology",
+      cls: SENIOR,
+      tog: true,
+      core: false,
+      heavy: true,
+    },
+    {
+      id: 32,
+      name: "Chemistry",
+      cls: SENIOR,
+      tog: true,
+      core: false,
+      heavy: true,
+    },
+    {
+      id: 33,
+      name: "Physics",
+      cls: SENIOR,
+      tog: true,
+      core: false,
+      heavy: true,
+    },
+    {
+      id: 34,
+      name: "Further Mathematics",
+      cls: SENIOR,
+      tog: true,
+      core: false,
+      heavy: true,
+    },
+    {
+      id: 35,
+      name: "Economics",
+      cls: SENIOR,
+      tog: true,
+      core: false,
+      heavy: true,
+    },
+    {
+      id: 36,
+      name: "Accounting",
+      cls: SENIOR,
+      tog: true,
+      core: false,
+      heavy: true,
+    },
+    {
+      id: 37,
+      name: "Commerce",
+      cls: SENIOR,
+      tog: true,
+      core: false,
+      heavy: false,
+    },
+    {
+      id: 38,
+      name: "Geography",
+      cls: SENIOR,
+      tog: true,
+      core: false,
+      heavy: false,
+    },
+    {
+      id: 39,
+      name: "History",
+      cls: SENIOR,
+      tog: true,
+      core: false,
+      heavy: false,
+    },
+    {
+      id: 40,
+      name: "Government",
+      cls: SENIOR,
+      tog: true,
+      core: false,
+      heavy: false,
+    },
+    {
+      id: 41,
+      name: "Literature in English",
+      cls: SENIOR,
+      tog: true,
+      core: false,
+      heavy: true,
+    },
+    {
+      id: 42,
+      name: "Food and Nutrition",
+      cls: SENIOR,
+      tog: true,
+      core: false,
+      heavy: false,
+    },
+    {
+      id: 43,
+      name: "Technical Drawing",
+      cls: SENIOR,
+      tog: true,
+      core: false,
+      heavy: false,
     },
   ]);
   const [isExample, setIsExample] = useState(true);
