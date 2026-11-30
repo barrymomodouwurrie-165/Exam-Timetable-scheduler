@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import ClassesStep from "../components/ClassesStep";
 
 const STEPS = ["Setup", "Classes and subjects", "Timetable"];
 
@@ -223,7 +224,39 @@ const SettingsPage = () => {
   const [maxPerDay, setMaxPerDay] = useState("2");
   const [maxParallel, setMaxParallel] = useState("0");
   const [earlyFirst, setEarlyFirst] = useState(true);
-  const [heavySeparate, setHeavySeparate] = useState(true);
+    const [heavySeparate, setHeavySeparate] = useState(true);
+    
+    const [classes, setClasses] = useState([
+      { id: 1, name: "Class 1" },
+      { id: 2, name: "Class 2" },
+    ]);
+    const [subjects, setSubjects] = useState([
+      {
+        id: 11,
+        name: "English",
+        cls: [1, 2],
+        tog: true,
+        core: true,
+        heavy: false,
+      },
+      {
+        id: 12,
+        name: "Mathematics",
+        cls: [1, 2],
+        tog: false,
+        core: true,
+        heavy: true,
+      },
+      {
+        id: 13,
+        name: "Civic Education",
+        cls: [1, 2],
+        tog: false,
+        core: true,
+        heavy: true,
+      },
+    ]);
+    const [isExample, setIsExample] = useState(true);
 
   const examDays = useMemo(
     () => countExamDays(startDate, endDate, noExamWeekdays, daysOff),
@@ -626,6 +659,22 @@ const SettingsPage = () => {
               </div>
             </div>
           </main>
+        ) : step === 1 ? (
+          <ClassesStep
+            classes={classes}
+            setClasses={setClasses}
+            subjects={subjects}
+            setSubjects={setSubjects}
+            isExample={isExample}
+            onEdited={() => setIsExample(false)}
+            onClear={() => {
+              setClasses([]);
+              setSubjects([]);
+              setIsExample(false);
+            }}
+            onBack={() => setStep(0)}
+            onNext={() => setStep(2)}
+          />
         ) : (
           <main
             id={`panel-${step}`}
