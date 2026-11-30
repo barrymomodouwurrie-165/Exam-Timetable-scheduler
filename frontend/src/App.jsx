@@ -1,5 +1,6 @@
+import SettingsPage from "./pages/SettingsPage";
 function App() {
-  return <button className="text-red-600 bg-amber-500">Click Me</button>;
+  return <SettingsPage />;
 }
 
 export default App;
