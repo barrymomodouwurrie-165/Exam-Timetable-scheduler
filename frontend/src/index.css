@@ -1,2 +1,178 @@
 @import "tailwindcss";
 @plugin "daisyui";
+
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Public+Sans:wght@400;500;600;700&display=swap");
+
+@import "tailwindcss";
+
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+
+@theme {
+ 
+  --font-headline: "Bricolage Grotesque", sans-serif;
+  --font-body: "Public Sans", sans-serif;
+  --font-label: "Public Sans", sans-serif;
+
+  --color-light-background: #f3f6f8;
+  --color-light-on-background: #13212b;
+  --color-light-surface: #ffffff;
+  --color-light-on-surface: #13212b;
+  --color-light-surface-variant: #e9eff3;
+  --color-light-on-surface-variant: #4b5f6d;
+  --color-light-outline: #cfd9e0;
+  --color-light-primary: #0e6b57;
+  --color-light-on-primary: #ffffff;
+  --color-light-primary-container: #d6ece5;
+  --color-light-on-primary-container: #0e6b57;
+  --color-light-warning: #9a5200;
+  --color-light-warning-container: #fbead2;
+  --color-light-on-warning-container: #13212b;
+  --color-light-error: #b3261e;
+  --color-light-error-container: #f8dcd9;
+  --color-light-on-error-container: #13212b;
+  --color-light-success: #1b7a3d;
+  --color-light-success-container: #d9efe0;
+  --color-light-on-success-container: #13212b;
+
+  --color-dark-background: #0e161b;
+  --color-dark-on-background: #e7eef3;
+  --color-dark-surface: #16212a;
+  --color-dark-on-surface: #e7eef3;
+  --color-dark-surface-variant: #1d2b36;
+  --color-dark-on-surface-variant: #9db0be;
+  --color-dark-outline: #2c3d4a;
+  --color-dark-primary: #52c7a4;
+  --color-dark-on-primary: #06231b;
+  --color-dark-primary-container: #17382f;
+  --color-dark-on-primary-container: #e7eef3;
+  --color-dark-warning: #f0b35a;
+  --color-dark-warning-container: #3b2c12;
+  --color-dark-on-warning-container: #e7eef3;
+  --color-dark-error: #ff8f86;
+  --color-dark-error-container: #3d1b19;
+  --color-dark-on-error-container: #e7eef3;
+  --color-dark-success: #6fd58f;
+  --color-dark-success-container: #173523;
+  --color-dark-on-success-container: #e7eef3;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 7px;
+  --radius-lg: 10px;
+
+  --spacing-xs: 4px;
+  --spacing-sm: 6px;
+  --spacing-md: 10px;
+  --spacing-lg: 14px;
+  --spacing-xl: 18px;
+  --spacing-page-y: 20px;
+  --spacing-page-x: 16px;
+
+  --text-headline-lg: 32px;
+  --text-headline-lg--line-height: 37px;
+  --text-headline-lg--font-weight: 700;
+
+  --text-headline-lg-mobile: 24px;
+  --text-headline-lg-mobile--line-height: 28px;
+  --text-headline-lg-mobile--font-weight: 700;
+
+  --text-headline-md: 18px;
+  --text-headline-md--line-height: 23px;
+  --text-headline-md--font-weight: 700;
+
+  --text-headline-sm: 16px;
+  --text-headline-sm--line-height: 20px;
+  --text-headline-sm--font-weight: 700;
+
+  --text-body-md: 15px;
+  --text-body-md--line-height: 22px;
+  --text-body-md--font-weight: 400;
+
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 19px;
+  --text-body-sm--font-weight: 400;
+
+  --text-label-md: 14px;
+  --text-label-md--line-height: 20px;
+  --text-label-md--font-weight: 600;
+
+  --text-label-sm: 13px;
+  --text-label-sm--line-height: 18px;
+  --text-label-sm--font-weight: 600;
+
+  --text-label-xs: 11px;
+  --text-label-xs--line-height: 15px;
+  --text-label-xs--font-weight: 600;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--color-light-background);
+    color: var(--color-light-on-background);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+ 
+  button:not(:disabled),
+  [role="button"]:not(:disabled),
+  [role="tab"],
+  [role="switch"],
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
+  input[type="date"],
+  input[type="time"] {
+    color-scheme: light;
+    min-width: 0;
+  }
+
+  input[type="date"]::-webkit-calendar-picker-indicator,
+  input[type="time"]::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.55;
+    transition: opacity 150ms ease;
+  }
+
+  input[type="date"]::-webkit-calendar-picker-indicator:hover,
+  input[type="time"]::-webkit-calendar-picker-indicator:hover {
+    opacity: 1;
+  }
+
+ 
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button {
+    opacity: 0.6;
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--color-light-primary) 22%, transparent);
+  }
+
+  [role="tablist"] {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-light-outline) transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
