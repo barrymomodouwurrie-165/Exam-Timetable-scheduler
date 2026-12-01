@@ -1,0 +1,13 @@
+# Local environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Installed dependencies
+node_modules/
+
+# Generated build output
+dist/
+
+# Local npm logs
+npm-debug.log*
