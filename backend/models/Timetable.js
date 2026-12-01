@@ -1,0 +1,218 @@
+import mongoose from "mongoose";
+
+const { Schema } = mongoose;
+const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
+const timePattern = /^\d{2}:\d{2}$/;
+const isInteger = Number.isInteger;
+
+const gradeSchema = new Schema(
+  {
+    id: { type: String, required: true, trim: true },
+    name: { type: String, required: true, trim: true },
+  },
+  { _id: false, id: false },
+);
+
+const classSchema = new Schema(
+  {
+    id: { type: String, required: true, trim: true },
+    gradeId: { type: String, required: true, trim: true },
+    name: { type: String, default: "", trim: true },
+  },
+  { _id: false, id: false },
+);
+
+const subjectSchema = new Schema(
+  {
+    id: { type: String, required: true, trim: true },
+    gradeId: { type: String, required: true, trim: true },
+    name: { type: String, default: "", trim: true },
+    cls: { type: [String], default: [] },
+    tog: { type: Boolean, default: false },
+    core: { type: Boolean, default: false },
+    heavy: { type: Boolean, default: false },
+  },
+  { _id: false, id: false },
+);
+
+const sittingSchema = new Schema(
+  {
+    id: { type: String, required: true, trim: true },
+    name: { type: String, required: true, trim: true },
+    start: { type: String, required: true, match: timePattern },
+    end: { type: String, required: true, match: timePattern },
+  },
+  { _id: false, id: false },
+);
+
+const settingsSchema = new Schema(
+  {
+    startDate: { type: String, required: true, match: isoDatePattern },
+    endDate: { type: String, required: true, match: isoDatePattern },
+    noExamWeekdays: {
+      type: [{ type: Number, min: 0, max: 6, validate: isInteger }],
+      default: [6, 0],
+    },
+    daysOff: {
+      type: [{ type: String, match: isoDatePattern }],
+      default: [],
+    },
+    sittings: {
+      type: [sittingSchema],
+      default: () => [
+        { id: "default", name: "Examination", start: "08:30", end: "12:00" },
+      ],
+    },
+    maxPerDay: {
+      type: Number,
+      default: 1,
+      min: 1,
+      validate: isInteger,
+    },
+    maxParallel: {
+      type: Number,
+      default: 0,
+      min: 0,
+      validate: isInteger,
+    },
+    earlyFirst: { type: Boolean, default: true },
+    heavySeparate: { type: Boolean, default: true },
+  },
+  { _id: false, id: false },
+);
+
+const assignmentSchema = new Schema(
+  {
+    paperId: { type: String, required: true, trim: true },
+    dayIndex: { type: Number, required: true, min: 0, validate: isInteger },
+    sittingIndex: {
+      type: Number,
+      required: true,
+      min: 0,
+      validate: isInteger,
+    },
+  },
+  { _id: false, id: false },
+);
+
+const scheduleSchema = new Schema(
+  {
+    gradeId: { type: String, required: true, trim: true },
+    seed: { type: Number, default: 0 },
+    assignments: { type: [assignmentSchema], default: [] },
+    fixedAssignments: { type: [assignmentSchema], default: [] },
+    generatedAt: { type: Date, default: Date.now },
+  },
+  { _id: false, id: false },
+);
+
+function hasUniqueIds(items) {
+  return new Set(items.map(({ id }) => id)).size === items.length;
+}
+
+const timetableSchema = new Schema(
+  {
+    schoolId: {
+      type: Schema.Types.ObjectId,
+      ref: "School",
+      required: true,
+    },
+    selectedGradeId: { type: String, trim: true },
+    settings: { type: settingsSchema, required: true, default: () => ({}) },
+    grades: {
+      type: [gradeSchema],
+      default: [],
+      validate: {
+        validator: hasUniqueIds,
+        message: "Grade IDs must be unique.",
+      },
+    },
+    classes: {
+      type: [classSchema],
+      default: [],
+      validate: {
+        validator: hasUniqueIds,
+        message: "Class IDs must be unique.",
+      },
+    },
+    subjects: {
+      type: [subjectSchema],
+      default: [],
+      validate: {
+        validator: hasUniqueIds,
+        message: "Subject IDs must be unique.",
+      },
+    },
+    schedules: {
+      type: [scheduleSchema],
+      default: [],
+      validate: {
+        validator: (schedules) =>
+          new Set(schedules.map(({ gradeId }) => gradeId)).size ===
+          schedules.length,
+        message: "Only one saved schedule is allowed per grade.",
+      },
+    },
+  },
+  { timestamps: true },
+);
+
+timetableSchema.index({ schoolId: 1, updatedAt: -1 });
+
+timetableSchema.pre("validate", function validateGradeReferences() {
+  const gradeIds = new Set(this.grades.map(({ id }) => id));
+  const classIdsByGrade = new Map(
+    this.grades.map(({ id }) => [
+      id,
+      new Set(
+        this.classes
+          .filter((schoolClass) => schoolClass.gradeId === id)
+          .map(({ id: classId }) => classId),
+      ),
+    ]),
+  );
+
+  if (this.selectedGradeId && !gradeIds.has(this.selectedGradeId)) {
+    this.invalidate("selectedGradeId", "The selected grade does not exist.");
+  }
+
+  for (const schoolClass of this.classes) {
+    if (!gradeIds.has(schoolClass.gradeId)) {
+      this.invalidate(
+        "classes",
+        `Class "${schoolClass.id}" references an unknown grade.`,
+      );
+    }
+  }
+
+  for (const subject of this.subjects) {
+    const classIds = classIdsByGrade.get(subject.gradeId);
+    if (!classIds) {
+      this.invalidate(
+        "subjects",
+        `Subject "${subject.id}" references an unknown grade.`,
+      );
+      continue;
+    }
+    if (subject.cls.some((classId) => !classIds.has(classId))) {
+      this.invalidate(
+        "subjects",
+        `Subject "${subject.id}" references a class outside its grade.`,
+      );
+    }
+  }
+
+  for (const schedule of this.schedules) {
+    if (!gradeIds.has(schedule.gradeId)) {
+      this.invalidate(
+        "schedules",
+        `Schedule references unknown grade "${schedule.gradeId}".`,
+      );
+    }
+  }
+});
+
+const Timetable =
+  mongoose.models.Timetable || mongoose.model("Timetable", timetableSchema);
+
+export default Timetable;

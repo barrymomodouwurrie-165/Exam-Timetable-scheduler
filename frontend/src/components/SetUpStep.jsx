@@ -22,8 +22,6 @@ const SetUpStep = ({
   setStartDate,
   endDate,
   setEndDate,
-  schoolName,
-  setSchoolName,
   noExamWeekdays,
   toggleWeekday,
   daysOff,
@@ -55,15 +53,6 @@ const SetUpStep = ({
             subtitle="When do the exams start and end?"
           >
             <div className="grid grid-cols-2 gap-3">
-              <Field label="School name" className="col-span-2 min-w-0">
-                <input
-                  type="text"
-                  className={inputBase}
-                  value={schoolName}
-                  onChange={(e) => setSchoolName(e.target.value)}
-                  placeholder="Enter your school name"
-                />
-              </Field>
               <Field label="First day" className="min-w-0">
                 <input
                   type="date"

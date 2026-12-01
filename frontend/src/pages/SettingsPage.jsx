@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import ClassesStep from "../components/ClassesStep";
+import SchoolWorkspaceSelector from "../components/SchoolWorkspaceSelector.jsx";
 import SetUpStep from "../components/SetUpStep";
 import TimetableStep from "../components/TimetableStep.jsx";
 import WizardNavigation from "../components/WizardNavigation.jsx";
@@ -16,7 +17,7 @@ const SettingsPage = () => {
 
   const [startDate, setStartDate] = useState("2026-11-30");
   const [endDate, setEndDate] = useState("2026-12-14");
-  const [schoolName, setSchoolName] = useState("");
+  const [selectedSchool, setSelectedSchool] = useState(null);
   const [noExamWeekdays, setNoExamWeekdays] = useState([6, 0]);
   const [daysOff, setDaysOff] = useState(["2026-12-03", "2026-12-04"]);
   const [dayOffInput, setDayOffInput] = useState("");
@@ -124,73 +125,90 @@ const SettingsPage = () => {
           </div>
         </header>
 
-        <WizardNavigation activeStep={step} onStepChange={setStep} />
+        <SchoolWorkspaceSelector onSelect={setSelectedSchool} />
 
-        {step === 0 ? (
-          <SetUpStep
-            startDate={startDate}
-            endDate={endDate}
-            schoolName={schoolName}
-            setSchoolName={setSchoolName}
-            noExamWeekdays={noExamWeekdays}
-            daysOff={daysOff}
-            dayOffInput={dayOffInput}
-            setStartDate={setStartDate}
-            setEndDate={setEndDate}
-            setNoExamWeekdays={setNoExamWeekdays}
-            setDaysOff={setDaysOff}
-            setDayOffInput={setDayOffInput}
-            updateSitting={updateSitting}
-            addDayOff={addDayOff}
-            examDays={examDays}
-            toggleWeekday={toggleWeekday}
-            sittings={sittings}
-            maxParallel={maxParallel}
-            setMaxParallel={setMaxParallel}
-            earlyFirst={earlyFirst}
-            setEarlyFirst={setEarlyFirst}
-            heavySeparate={heavySeparate}
-            setHeavySeparate={setHeavySeparate}
-            setStep={setStep}
-          />
-        ) : step === 1 ? (
-          <ClassesStep
-            classes={gradeClasses}
-            setClasses={setClasses}
-            subjects={gradeSubjects}
-            setSubjects={setSubjects}
-            isExample={isExample}
-            grades={grades}
-            selectedGradeId={selectedGradeId}
-            setSelectedGradeId={setSelectedGradeId}
-            onAddGrade={addGrade}
-            onEdited={() => setIsExample(false)}
-            onClear={clearSelectedGrade}
-            onBack={() => setStep(0)}
-            onNext={() => setStep(2)}
-          />
-        ) : null}
+        {selectedSchool ? (
+          <>
+            <WizardNavigation activeStep={step} onStepChange={setStep} />
 
-        <TimetableStep
-          active={step === 2}
-          classes={gradeClasses}
-          subjects={gradeSubjects}
-          grades={grades}
-          selectedGradeId={selectedGradeId}
-          setSelectedGradeId={setSelectedGradeId}
-          gradeName={selectedGrade?.name || "Selected grade"}
-          schoolName={schoolName}
-          startDate={startDate}
-          endDate={endDate}
-          noExamWeekdays={noExamWeekdays}
-          daysOff={daysOff}
-          sittings={sittings}
-          maxPerDay={maxPerDay}
-          maxParallel={maxParallel}
-          earlyFirst={earlyFirst}
-          heavySeparate={heavySeparate}
-          onBack={() => setStep(1)}
-        />
+            {step === 0 ? (
+              <SetUpStep
+                startDate={startDate}
+                endDate={endDate}
+                noExamWeekdays={noExamWeekdays}
+                daysOff={daysOff}
+                dayOffInput={dayOffInput}
+                setStartDate={setStartDate}
+                setEndDate={setEndDate}
+                setNoExamWeekdays={setNoExamWeekdays}
+                setDaysOff={setDaysOff}
+                setDayOffInput={setDayOffInput}
+                updateSitting={updateSitting}
+                addDayOff={addDayOff}
+                examDays={examDays}
+                toggleWeekday={toggleWeekday}
+                sittings={sittings}
+                maxParallel={maxParallel}
+                setMaxParallel={setMaxParallel}
+                earlyFirst={earlyFirst}
+                setEarlyFirst={setEarlyFirst}
+                heavySeparate={heavySeparate}
+                setHeavySeparate={setHeavySeparate}
+                setStep={setStep}
+              />
+            ) : step === 1 ? (
+              <ClassesStep
+                classes={gradeClasses}
+                setClasses={setClasses}
+                subjects={gradeSubjects}
+                setSubjects={setSubjects}
+                isExample={isExample}
+                grades={grades}
+                selectedGradeId={selectedGradeId}
+                setSelectedGradeId={setSelectedGradeId}
+                onAddGrade={addGrade}
+                onEdited={() => setIsExample(false)}
+                onClear={clearSelectedGrade}
+                onBack={() => setStep(0)}
+                onNext={() => setStep(2)}
+              />
+            ) : null}
+
+            <TimetableStep
+              active={step === 2}
+              classes={gradeClasses}
+              subjects={gradeSubjects}
+              grades={grades}
+              selectedGradeId={selectedGradeId}
+              setSelectedGradeId={setSelectedGradeId}
+              gradeName={selectedGrade?.name || "Selected grade"}
+              schoolName={selectedSchool.name}
+              startDate={startDate}
+              endDate={endDate}
+              noExamWeekdays={noExamWeekdays}
+              daysOff={daysOff}
+              sittings={sittings}
+              maxPerDay={maxPerDay}
+              maxParallel={maxParallel}
+              earlyFirst={earlyFirst}
+              heavySeparate={heavySeparate}
+              onBack={() => setStep(1)}
+            />
+          </>
+        ) : (
+          <div
+            className="rounded-lg border border-dashed border-light-outline bg-light-surface/70 px-5 py-8 text-center"
+            role="status"
+          >
+            <h2 className="font-headline text-headline-md text-light-on-surface">
+              Select a school workspace to continue
+            </h2>
+            <p className="mt-2 font-body text-body-sm text-light-on-surface-variant">
+              Your timetable setup will appear here after you select or create a
+              school above.
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );
