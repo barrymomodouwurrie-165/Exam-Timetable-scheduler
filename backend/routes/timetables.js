@@ -5,6 +5,7 @@ import Timetable from "../models/Timetable.js";
 
 const router = Router({ mergeParams: true });
 const writableFields = [
+  "curriculumVersion",
   "selectedGradeId",
   "settings",
   "grades",

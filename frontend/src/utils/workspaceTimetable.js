@@ -1,11 +1,67 @@
 import {
+  createDefaultSubjectsForGrade,
   DEFAULT_CLASSES,
   DEFAULT_GRADES,
   DEFAULT_SUBJECTS,
+  getGradeBand,
 } from "../data/defaultSchool.js";
+
+const CURRICULUM_VERSION = 1;
+const LEGACY_JUNIOR_SUBJECTS = [
+  { name: "Civic Education", core: true, heavy: false },
+  { name: "Mathematics", core: true, heavy: true },
+  { name: "English Language", core: true, heavy: false },
+  { name: "French", core: false, heavy: false },
+  { name: "Agricultural Science", core: false, heavy: false },
+  { name: "ICT", core: false, heavy: false },
+  { name: "Islamic Studies", core: false, heavy: false },
+  { name: "Christian Studies", core: false, heavy: false },
+  { name: "General Science", core: false, heavy: true },
+];
+
+function isLegacyJuniorSubjectList(gradeId, subjects) {
+  if (subjects.length !== LEGACY_JUNIOR_SUBJECTS.length) return false;
+  const subjectsById = new Map(subjects.map((subject) => [subject.id, subject]));
+  return LEGACY_JUNIOR_SUBJECTS.every(
+    (legacySubject, index) =>
+      subjectsById.get(`${gradeId}-subject-${index + 1}`)?.name ===
+      legacySubject.name,
+  );
+}
+
+function migrateLegacyJuniorSubjects(grade, subjects, classes) {
+  const legacyByName = new Map(subjects.map((subject) => [subject.name, subject]));
+  const legacyNameByCurrentName = {
+    "Science (General Science)": "General Science",
+    "Islamic Religious Studies": "Islamic Studies",
+    "Christian Religious Education": "Christian Studies",
+  };
+
+  return createDefaultSubjectsForGrade(grade, classes).map((subject) => {
+    const legacyName =
+      legacyNameByCurrentName[subject.name] || subject.name;
+    const legacySubject = legacyByName.get(legacyName);
+    if (!legacySubject) return subject;
+
+    return subject.category === "core"
+      ? {
+          ...subject,
+          core: legacySubject.core,
+          heavy: legacySubject.heavy,
+        }
+      : {
+          ...subject,
+          cls: legacySubject.cls.map(String),
+          tog: legacySubject.tog,
+          core: legacySubject.core,
+          heavy: legacySubject.heavy,
+        };
+  });
+}
 
 export function createDefaultConfiguration() {
   return {
+    curriculumVersion: CURRICULUM_VERSION,
     startDate: "2026-11-30",
     endDate: "2026-12-14",
     noExamWeekdays: [6, 0],
@@ -63,6 +119,7 @@ export function assignmentsFromMap(assignments = {}) {
 
 export function createTimetablePayload(configuration) {
   return {
+    curriculumVersion: configuration.curriculumVersion,
     selectedGradeId: configuration.selectedGradeId,
     settings: {
       startDate: configuration.startDate,
@@ -94,6 +151,7 @@ export function createTimetablePayload(configuration) {
       gradeId: String(subject.gradeId),
       name: subject.name,
       cls: subject.cls.map(String),
+      ...(subject.category ? { category: subject.category } : {}),
       tog: subject.tog,
       core: subject.core,
       heavy: subject.heavy,
@@ -116,8 +174,56 @@ export function configurationFromTimetable(record) {
     ? record.grades.map((grade) => ({ id: String(grade.id), name: grade.name }))
     : defaults.grades;
   const settings = record.settings || {};
+  const classes = Array.isArray(record.classes)
+    ? record.classes.map((schoolClass) => ({
+        ...schoolClass,
+        id: String(schoolClass.id),
+        gradeId: String(schoolClass.gradeId),
+      }))
+    : [];
+  let subjects = Array.isArray(record.subjects)
+    ? record.subjects.map((subject) => ({
+        ...subject,
+        id: String(subject.id),
+        gradeId: String(subject.gradeId),
+        cls: subject.cls.map(String),
+      }))
+    : [];
+  const curriculumVersion = Number(record.curriculumVersion || 0);
+
+  if (curriculumVersion < CURRICULUM_VERSION) {
+    for (const grade of grades) {
+      const gradeSubjects = subjects.filter(
+        (subject) => subject.gradeId === grade.id,
+      );
+      const isOldJuniorCatalog =
+        getGradeBand(grade) === "junior" &&
+        isLegacyJuniorSubjectList(grade.id, gradeSubjects);
+
+      const needsSeniorCatalog =
+        ["g10", "g11"].includes(grade.id) &&
+        gradeSubjects.length === 0 &&
+        getGradeBand(grade) === "senior";
+
+      if (isOldJuniorCatalog) {
+        const migratedSubjects = migrateLegacyJuniorSubjects(
+          grade,
+          gradeSubjects,
+          classes,
+        );
+        subjects = subjects
+          .filter((subject) => subject.gradeId !== grade.id)
+          .concat(migratedSubjects);
+      } else if (needsSeniorCatalog) {
+        subjects = subjects
+          .filter((subject) => subject.gradeId !== grade.id)
+          .concat(createDefaultSubjectsForGrade(grade, classes));
+      }
+    }
+  }
 
   return {
+    curriculumVersion: CURRICULUM_VERSION,
     startDate: settings.startDate ?? defaults.startDate,
     endDate: settings.endDate ?? defaults.endDate,
     noExamWeekdays: [...(settings.noExamWeekdays ?? defaults.noExamWeekdays)],
@@ -136,21 +242,8 @@ export function configurationFromTimetable(record) {
     )
       ? String(record.selectedGradeId)
       : grades[0]?.id || "",
-    classes: Array.isArray(record.classes)
-      ? record.classes.map((schoolClass) => ({
-          ...schoolClass,
-          id: String(schoolClass.id),
-          gradeId: String(schoolClass.gradeId),
-        }))
-      : defaults.classes,
-    subjects: Array.isArray(record.subjects)
-      ? record.subjects.map((subject) => ({
-          ...subject,
-          id: String(subject.id),
-          gradeId: String(subject.gradeId),
-          cls: subject.cls.map(String),
-        }))
-      : defaults.subjects,
+    classes,
+    subjects,
     schedules: Array.isArray(record.schedules)
       ? record.schedules.map((schedule) => ({
           gradeId: String(schedule.gradeId),

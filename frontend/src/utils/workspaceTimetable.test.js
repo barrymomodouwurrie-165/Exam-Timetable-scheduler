@@ -9,6 +9,10 @@ import {
   scheduleMatchesRecord,
 } from "./workspaceTimetable.js";
 import {
+  DEFAULT_CLASSES,
+  DEFAULT_SUBJECTS,
+} from "../data/defaultSchool.js";
+import {
   createExamPapers,
   generateTimetable,
   getExamDates,
@@ -27,6 +31,7 @@ test("configuration payload normalizes IDs and numeric settings", () => {
     gradeId: "g12",
     name: "New subject",
     cls: [101],
+    category: "elective",
     tog: false,
     core: false,
     heavy: false,
@@ -35,8 +40,136 @@ test("configuration payload normalizes IDs and numeric settings", () => {
   const payload = createTimetablePayload(configuration);
 
   assert.equal(payload.settings.maxParallel, 3);
+  assert.equal(payload.curriculumVersion, 1);
   assert.equal(payload.classes.at(-1).id, "101");
   assert.deepEqual(payload.subjects.at(-1).cls, ["101"]);
+  assert.equal(payload.subjects.at(-1).category, "elective");
+});
+
+test("junior and senior grades receive their separate subject catalogs", () => {
+  const juniorNames = [
+    "English Language",
+    "Mathematics",
+    "Science (General Science)",
+    "Social and Environmental Studies",
+    "Arabic",
+    "French",
+    "Islamic Religious Studies",
+    "Christian Religious Education",
+    "Agricultural Science",
+    "Physical and Health Education",
+    "Literature-in-English",
+    "Home Economics",
+    "Wood Work",
+    "Metal Work",
+    "Technical Drawing",
+  ];
+  const seniorNames = DEFAULT_SUBJECTS.filter(
+    (subject) => subject.gradeId === "g12",
+  ).map((subject) => subject.name);
+
+  for (const gradeId of ["g7", "g8", "g9"]) {
+    const subjects = DEFAULT_SUBJECTS.filter(
+      (subject) => subject.gradeId === gradeId,
+    );
+    assert.deepEqual(subjects.map((subject) => subject.name), juniorNames);
+    assert.equal(
+      subjects.filter((subject) => subject.category === "core").length,
+      4,
+    );
+    assert.ok(
+      subjects
+        .filter((subject) => subject.category === "core")
+        .every((subject) =>
+          DEFAULT_CLASSES.filter((item) => item.gradeId === gradeId).every(
+            (schoolClass) => subject.cls.includes(schoolClass.id),
+          ),
+        ),
+    );
+  }
+
+  for (const gradeId of ["g10", "g11", "g12"]) {
+    assert.deepEqual(
+      DEFAULT_SUBJECTS.filter((subject) => subject.gradeId === gradeId).map(
+        (subject) => subject.name,
+      ),
+      seniorNames,
+    );
+  }
+});
+
+test("older saved workspaces migrate subject catalogs only once", () => {
+  const legacySubjects = [
+    { name: "Civic Education", core: true, heavy: false },
+    { name: "Mathematics", core: true, heavy: true },
+    { name: "English Language", core: true, heavy: false },
+    { name: "French", core: false, heavy: false },
+    { name: "Agricultural Science", core: false, heavy: false },
+    { name: "ICT", core: false, heavy: false },
+    { name: "Islamic Studies", core: false, heavy: false },
+    { name: "Christian Studies", core: false, heavy: false },
+    { name: "General Science", core: false, heavy: true },
+  ];
+  const legacyRecord = {
+    grades: [
+      { id: "g7", name: "Grade 7" },
+      { id: "g10", name: "Grade 10" },
+      { id: "g11", name: "Grade 11" },
+      { id: "g12", name: "Grade 12" },
+    ],
+    classes: [{ id: "class-g7", gradeId: "g7", name: "Grade 7" }],
+    subjects: legacySubjects.map((subject, index) => ({
+      id: `g7-subject-${index + 1}`,
+      gradeId: "g7",
+      ...subject,
+      cls: ["class-g7"],
+      tog: true,
+    })),
+    settings: {},
+  };
+  const migrated = configurationFromTimetable(legacyRecord);
+  const seniorNames = DEFAULT_SUBJECTS.filter(
+    (subject) => subject.gradeId === "g12",
+  ).map((subject) => subject.name);
+
+  assert.equal(migrated.curriculumVersion, 1);
+  assert.equal(
+    migrated.subjects.filter((subject) => subject.gradeId === "g7").length,
+    15,
+  );
+  for (const gradeId of ["g10", "g11"]) {
+    assert.deepEqual(
+      migrated.subjects
+        .filter((subject) => subject.gradeId === gradeId)
+        .map((subject) => subject.name),
+      seniorNames,
+    );
+  }
+
+  const savedEmptyCatalog = configurationFromTimetable({
+    ...legacyRecord,
+    curriculumVersion: 1,
+    subjects: [],
+  });
+  assert.equal(savedEmptyCatalog.subjects.length, 0);
+
+  const customizedJuniorRecord = {
+    ...legacyRecord,
+    subjects: legacyRecord.subjects.map((subject, index) =>
+      index === 3 ? { ...subject, cls: [], tog: false } : subject,
+    ),
+  };
+  const customizedJunior = configurationFromTimetable(customizedJuniorRecord);
+  assert.equal(
+    customizedJunior.subjects.find((subject) => subject.id === "g7-subject-6")
+      .name,
+    "French",
+  );
+  assert.deepEqual(
+    customizedJunior.subjects.find((subject) => subject.id === "g7-subject-6")
+      .cls,
+    [],
+  );
 });
 
 test("saved per-grade assignments round-trip for generation", () => {

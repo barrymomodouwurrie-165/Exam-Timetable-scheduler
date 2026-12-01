@@ -13,6 +13,7 @@ import TimetableStep from "../components/TimetableStep.jsx";
 import WizardNavigation from "../components/WizardNavigation.jsx";
 import { Icon } from "../components/UiPrimitives.jsx";
 import { countExamDays } from "../utils/examSetup.js";
+import { createDefaultSubjectsForGrade } from "../data/defaultSchool.js";
 import {
   configurationFromTimetable,
   createDefaultConfiguration,
@@ -145,9 +146,12 @@ const SettingsPage = () => {
     }
 
     const id = `grade-${nextGradeId.current++}`;
+    const grade = { id, name: name.trim() };
+    const defaultSubjects = createDefaultSubjectsForGrade(grade);
     setConfiguration((current) => ({
       ...current,
-      grades: [...current.grades, { id, name: name.trim() }],
+      grades: [...current.grades, grade],
+      subjects: [...current.subjects, ...defaultSubjects],
       selectedGradeId: id,
     }));
     setIsExample(false);
@@ -160,9 +164,12 @@ const SettingsPage = () => {
       classes: current.classes.filter(
         (schoolClass) => schoolClass.gradeId !== selectedGradeId,
       ),
-      subjects: current.subjects.filter(
-        (subject) => subject.gradeId !== selectedGradeId,
-      ),
+      subjects: current.subjects.flatMap((subject) => {
+        if (subject.gradeId !== selectedGradeId) return [subject];
+        return subject.category === "core"
+          ? [{ ...subject, cls: [], tog: false }]
+          : [];
+      }),
       schedules: current.schedules.filter(
         (schedule) => schedule.gradeId !== selectedGradeId,
       ),
@@ -298,6 +305,8 @@ const SettingsPage = () => {
 
         const loadedConfiguration = configurationFromTimetable(record);
         const loadedPayload = createTimetablePayload(loadedConfiguration);
+        const needsCurriculumMigration =
+          record && Number(record.curriculumVersion || 0) < 1;
         recordIdBySchool.current.set(schoolId, record?._id || null);
         nextGradeId.current = getNextGradeNumber(loadedConfiguration.grades);
         setConfiguration(loadedConfiguration);
@@ -307,11 +316,19 @@ const SettingsPage = () => {
           schoolId,
           status: "ready",
           recordId: record?._id || null,
-          snapshot: JSON.stringify(loadedPayload),
-          warning:
+          snapshot: needsCurriculumMigration
+            ? ""
+            : JSON.stringify(loadedPayload),
+          warning: [
+            needsCurriculumMigration
+              ? "Updated grade subject lists are being saved to this workspace."
+              : "",
             records.length > 1
               ? "More than one timetable is saved for this school. The most recently updated one is loaded."
               : "",
+          ]
+            .filter(Boolean)
+            .join(" "),
         });
         setSaveState({
           schoolId,

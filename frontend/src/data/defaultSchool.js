@@ -26,15 +26,21 @@ export const DEFAULT_CLASSES = [
 ];
 
 const JUNIOR_SUBJECTS = [
-  { name: "Civic Education", core: true, heavy: false },
-  { name: "Mathematics", core: true, heavy: true },
-  { name: "English Language", core: true, heavy: false },
-  { name: "French", core: false, heavy: false },
-  { name: "Agricultural Science", core: false, heavy: false },
-  { name: "ICT", core: false, heavy: false },
-  { name: "Islamic Studies", core: false, heavy: false },
-  { name: "Christian Studies", core: false, heavy: false },
-  { name: "General Science", core: false, heavy: true },
+  { name: "English Language", category: "core" },
+  { name: "Mathematics", category: "core" },
+  { name: "Science (General Science)", category: "core" },
+  { name: "Social and Environmental Studies", category: "core" },
+  { name: "Arabic", category: "elective" },
+  { name: "French", category: "elective" },
+  { name: "Islamic Religious Studies", category: "elective" },
+  { name: "Christian Religious Education", category: "elective" },
+  { name: "Agricultural Science", category: "elective" },
+  { name: "Physical and Health Education", category: "elective" },
+  { name: "Literature-in-English", category: "elective" },
+  { name: "Home Economics", category: "elective" },
+  { name: "Wood Work", category: "elective" },
+  { name: "Metal Work", category: "elective" },
+  { name: "Technical Drawing", category: "elective" },
 ];
 
 const GRADE_12_CLASSES = {
@@ -144,20 +150,65 @@ const GRADE_12_PAPERS = [
   { name: "Applied Electricity", classes: [GRADE_12_CLASSES.technical] },
 ];
 
-export const DEFAULT_SUBJECTS = [
-  ...DEFAULT_GRADES.filter(({ id }) => ["g7", "g8", "g9"].includes(id)).flatMap(
-    ({ id: gradeId }) => {
-      const schoolClass = DEFAULT_CLASSES.find(
-        (item) => item.gradeId === gradeId,
-      );
-      return JUNIOR_SUBJECTS.map((subject, index) => ({
-        ...subject,
+export function getGradeBand(grade) {
+  for (const value of [grade?.name, grade?.id]) {
+    const labelMatch = /(?:grade|g)\s*[-:]?\s*(\d+)/i.exec(value || "");
+    const numberMatch = labelMatch || /\b(\d+)\b/.exec(value || "");
+    if (!numberMatch) continue;
+
+    const gradeNumber = Number(numberMatch[1]);
+    if (gradeNumber >= 7 && gradeNumber <= 9) return "junior";
+    if (gradeNumber >= 10) return "senior";
+  }
+  return null;
+}
+
+export function createDefaultSubjectsForGrade(grade, schoolClasses = []) {
+  const gradeId = String(grade.id);
+  const gradeBand = getGradeBand(grade);
+
+  if (gradeBand === "junior") {
+    const classIds = schoolClasses
+      .filter((schoolClass) => schoolClass.gradeId === gradeId)
+      .map((schoolClass) => String(schoolClass.id));
+
+    return JUNIOR_SUBJECTS.map((subject, index) => {
+      const compulsory = subject.category === "core";
+      const assignedClasses = compulsory ? classIds : [];
+      return {
         id: `${gradeId}-subject-${index + 1}`,
         gradeId,
-        cls: [schoolClass.id],
-        tog: true,
-      }));
-    },
+        name: subject.name,
+        category: subject.category,
+        cls: assignedClasses,
+        tog: compulsory && assignedClasses.length > 1,
+        core: false,
+        heavy: false,
+      };
+    });
+  }
+
+  if (gradeBand === "senior") {
+    return GRADE_12_PAPERS.map((paper, index) => ({
+      id: `${gradeId}-subject-${index + 1}`,
+      gradeId,
+      name: paper.name,
+      cls: [],
+      tog: false,
+      core: Boolean(paper.core),
+      heavy: Boolean(paper.heavy),
+    }));
+  }
+
+  return [];
+}
+
+export const DEFAULT_SUBJECTS = [
+  ...DEFAULT_GRADES.filter(({ id }) => ["g7", "g8", "g9"].includes(id)).flatMap(
+    (grade) => createDefaultSubjectsForGrade(grade, DEFAULT_CLASSES),
+  ),
+  ...DEFAULT_GRADES.filter(({ id }) => ["g10", "g11"].includes(id)).flatMap(
+    (grade) => createDefaultSubjectsForGrade(grade),
   ),
   ...GRADE_12_PAPERS.map((paper, index) => ({
     id: `g12-subject-${index + 1}`,

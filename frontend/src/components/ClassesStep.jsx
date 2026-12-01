@@ -1,6 +1,7 @@
 import { useRef, useMemo, useState } from "react";
 import SubjectList from "./SubjectList.jsx";
 import { Icon, Stat, TertiaryButton } from "./UiPrimitives.jsx";
+import { getGradeBand } from "../data/defaultSchool.js";
 
 const cellInput =
   "min-h-[38px] w-full rounded-md border border-light-outline bg-light-surface px-2.5 font-body text-body-sm text-light-on-surface transition placeholder:text-light-on-surface-variant/60 hover:border-light-on-surface-variant/50 focus:outline-none focus:border-light-primary focus:ring-4 focus:ring-light-primary/15";
@@ -92,7 +93,14 @@ const ClassesStep = ({
     onEdited();
     setClasses((cur) => cur.filter((c) => c.id !== id));
     setSubjects((cur) =>
-      cur.map((s) => ({ ...s, cls: s.cls.filter((c) => c !== id) })),
+      cur.map((subject) => {
+        const cls = subject.cls.filter((classId) => classId !== id);
+        return {
+          ...subject,
+          cls,
+          ...(subject.category === "core" ? { tog: cls.length > 1 } : {}),
+        };
+      }),
     );
   };
 
@@ -117,6 +125,18 @@ const ClassesStep = ({
         },
       ];
     });
+    setSubjects((cur) =>
+      cur.map((subject) => {
+        if (
+          subject.gradeId !== selectedGradeId ||
+          subject.category !== "core"
+        ) {
+          return subject;
+        }
+        const cls = [...new Set([...subject.cls, String(id)])];
+        return { ...subject, cls, tog: cls.length > 1 };
+      }),
+    );
     scrollTable({ left: 99999 });
   };
 
@@ -145,25 +165,36 @@ const ClassesStep = ({
   const toggleClass = (sid, cid, on) => {
     onEdited();
     setSubjects((cur) =>
-      cur.map((s) =>
-        s.id !== sid
-          ? s
-          : {
-              ...s,
-              cls: on ? [...s.cls, cid] : s.cls.filter((x) => x !== cid),
-            },
-      ),
+      cur.map((subject) => {
+        if (subject.id !== sid) return subject;
+        if (subject.category === "core" && !on) return subject;
+        const cls = on
+          ? [...new Set([...subject.cls, String(cid)])]
+          : subject.cls.filter((classId) => classId !== cid);
+        return {
+          ...subject,
+          cls,
+          ...(subject.category === "core" ? { tog: cls.length > 1 } : {}),
+        };
+      }),
     );
   };
 
   const removeSubject = (id) => {
     onEdited();
-    setSubjects((cur) => cur.filter((s) => s.id !== id));
+    setSubjects((cur) =>
+      cur.filter((subject) => subject.id !== id || subject.category === "core"),
+    );
   };
 
   const addSubject = () => {
     onEdited();
     const id = uid();
+    const category =
+      getGradeBand(grades.find((grade) => grade.id === selectedGradeId)) ===
+      "junior"
+        ? "elective"
+        : undefined;
     setSubjects((cur) => [
       ...cur,
       {
@@ -171,6 +202,7 @@ const ClassesStep = ({
         gradeId: selectedGradeId,
         name: "",
         cls: [],
+        category,
         tog: false,
         core: false,
         heavy: false,

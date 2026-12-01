@@ -28,6 +28,7 @@ const subjectSchema = new Schema(
     gradeId: { type: String, required: true, trim: true },
     name: { type: String, default: "", trim: true },
     cls: { type: [String], default: [] },
+    category: { type: String, enum: ["core", "elective"] },
     tog: { type: Boolean, default: false },
     core: { type: Boolean, default: false },
     heavy: { type: Boolean, default: false },
@@ -117,6 +118,11 @@ const timetableSchema = new Schema(
       ref: "School",
       required: true,
     },
+    curriculumVersion: {
+      type: Number,
+      min: 1,
+      validate: isInteger,
+    },
     selectedGradeId: { type: String, trim: true },
     settings: { type: settingsSchema, required: true, default: () => ({}) },
     grades: {
@@ -198,6 +204,15 @@ timetableSchema.pre("validate", function validateGradeReferences() {
       this.invalidate(
         "subjects",
         `Subject "${subject.id}" references a class outside its grade.`,
+      );
+    }
+    if (
+      subject.category === "core" &&
+      [...classIds].some((classId) => !subject.cls.includes(classId))
+    ) {
+      this.invalidate(
+        "subjects",
+        `Core subject "${subject.id}" must be assigned to every class in its grade.`,
       );
     }
   }
