@@ -10,7 +10,7 @@ const SubjectList = ({
   Icon,
 }) => {
   return (
-    <tr key={s.id} className="group transition-colors hover:bg-[#f4faf8]">
+    <tr className="group transition-colors hover:bg-[#f4faf8]">
       <th
         scope="row"
         className={`sticky left-0 z-10 min-w-60 border-r border-light-outline bg-light-surface px-3 py-2 text-left font-normal transition-colors group-hover:bg-[#f4faf8] ${b}`}

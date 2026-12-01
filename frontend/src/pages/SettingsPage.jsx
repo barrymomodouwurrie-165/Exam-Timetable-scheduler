@@ -1,6 +1,8 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import ClassesStep from "../components/ClassesStep";
 import SetUpStep from "../components/SetUpStep";
+import TimetableStep from "../components/TimetableStep.jsx";
+import { Icon, Stat, TertiaryButton } from "../components/UiPrimitives.jsx";
 
 const STEPS = ["Setup", "Classes and subjects", "Timetable"];
 
@@ -53,36 +55,6 @@ function formatDuration(mins) {
   const m = mins % 60;
   if (h && m) return `${h}h ${m}m`;
   return h ? `${h}h` : `${m}m`;
-}
-
-const ICONS = {
-  calendar:
-    "M8 2v3M16 2v3M3.5 9h17M5 4.5h14A1.5 1.5 0 0 1 20.5 6v13A1.5 1.5 0 0 1 19 20.5H5A1.5 1.5 0 0 1 3.5 19V6A1.5 1.5 0 0 1 5 4.5Z",
-  clock: "M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
-  sliders: "M4 7h9M17 7h3M4 17h3M11 17h9M13 4v6M7 14v6",
-  arrow: "M5 12h14M13 6l6 6-6 6",
-  back: "M19 12H5M11 6l-6 6 6 6",
-  plus: "M12 5v14M5 12h14",
-  x: "M6 6l12 12M18 6 6 18",
-  check: "M5 12.5l4.5 4.5L19 7.5",
-  sparkle: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z",
-};
-
-function Icon({ name, className = "w-4 h-4" }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={className}
-    >
-      <path d={ICONS[name]} />
-    </svg>
-  );
 }
 
 const inputBase =
@@ -140,19 +112,6 @@ function SectionLabel({ children }) {
   );
 }
 
-function TertiaryButton({ icon, children, ...props }) {
-  return (
-    <button
-      type="button"
-      className="inline-flex min-h-9.5 items-center gap-1.5 rounded-md border border-light-primary/40 bg-light-primary-container/50 px-3 font-label text-label-sm text-light-primary transition hover:border-light-primary hover:bg-light-primary-container focus:outline-none focus-visible:ring-4 focus-visible:ring-light-primary/20 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
-      {...props}
-    >
-      {icon && <Icon name={icon} className="h-4 w-4" />}
-      {children}
-    </button>
-  );
-}
-
 function Switch({ checked, onChange, children }) {
   return (
     <button
@@ -184,19 +143,6 @@ function Switch({ checked, onChange, children }) {
   );
 }
 
-function Stat({ value, label }) {
-  return (
-    <div className="flex flex-col items-center rounded-lg bg-white/10 px-4 py-2 ring-1 ring-white/15 backdrop-blur-sm min-w-24">
-      <span className="font-headline text-[28px] font-bold leading-none tabular-nums">
-        {value}
-      </span>
-      <span className="mt-1 font-label text-label-xs uppercase tracking-wider text-white/75">
-        {label}
-      </span>
-    </div>
-  );
-}
-
 function Operator({ children }) {
   return (
     <span
@@ -210,6 +156,7 @@ function Operator({ children }) {
 
 const SettingsPage = () => {
   const [step, setStep] = useState(0);
+  const stepTabRefs = useRef([]);
 
   const [startDate, setStartDate] = useState("2026-12-07");
   const [endDate, setEndDate] = useState("2026-12-18");
@@ -227,13 +174,11 @@ const SettingsPage = () => {
   const [earlyFirst, setEarlyFirst] = useState(true);
   const [heavySeparate, setHeavySeparate] = useState(true);
 
-  //
   const [classes, setClasses] = useState([
-    // Junior school
     { id: 1, name: "Grade 7" },
     { id: 2, name: "Grade 8" },
     { id: 3, name: "Grade 9" },
-    // Senior school
+
     { id: 4, name: "Science" },
     { id: 5, name: "Arts" },
     { id: 6, name: "Commerce" },
@@ -246,7 +191,7 @@ const SettingsPage = () => {
   const SENIOR = [4, 5, 6];
   const ALL = [1, 2, 3, 4, 5, 6];
   const [subjects, setSubjects] = useState([
-    // Both junior and senior
+    
     { id: 11, name: "English", cls: ALL, tog: true, core: true, heavy: false },
     {
       id: 12,
@@ -445,6 +390,25 @@ const SettingsPage = () => {
     [startDate, endDate, noExamWeekdays, daysOff],
   );
 
+  const handleStepKeyDown = (event, currentIndex) => {
+    let nextIndex;
+    if (event.key === "ArrowRight") {
+      nextIndex = (currentIndex + 1) % STEPS.length;
+    } else if (event.key === "ArrowLeft") {
+      nextIndex = (currentIndex - 1 + STEPS.length) % STEPS.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = STEPS.length - 1;
+    } else {
+      return;
+    }
+
+    event.preventDefault();
+    stepTabRefs.current[nextIndex]?.focus();
+    setStep(nextIndex);
+  };
+
   const toggleWeekday = (day) =>
     setNoExamWeekdays((cur) =>
       cur.includes(day) ? cur.filter((d) => d !== day) : [...cur, day],
@@ -515,6 +479,9 @@ const SettingsPage = () => {
               return (
                 <button
                   key={label}
+                  ref={(element) => {
+                    stepTabRefs.current[i] = element;
+                  }}
                   role="tab"
                   id={`tab-${i}`}
                   type="button"
@@ -522,6 +489,7 @@ const SettingsPage = () => {
                   aria-controls={`panel-${i}`}
                   tabIndex={active ? 0 : -1}
                   onClick={() => setStep(i)}
+                  onKeyDown={(event) => handleStepKeyDown(event, i)}
                   className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full py-1.5 pl-1.5 pr-4 font-label text-label-md transition focus:outline-none focus-visible:ring-4 focus-visible:ring-light-primary/20 ${
                     active
                       ? "bg-light-primary text-light-on-primary shadow-[0_6px_14px_-6px_rgba(14,107,87,0.7)]"
@@ -608,27 +576,23 @@ const SettingsPage = () => {
             onBack={() => setStep(0)}
             onNext={() => setStep(2)}
           />
-        ) : (
-          <main
-            id={`panel-${step}`}
-            role="tabpanel"
-            aria-labelledby={`tab-${step}`}
-            className="flex flex-col gap-5"
-          >
-            <div className="mx-auto w-full max-w-140">
-              <Card icon="sparkle" title={STEPS[step]}>
-                <p className="font-body text-body-md text-light-on-surface-variant">
-                  This step isn’t built yet.
-                </p>
-                <div>
-                  <TertiaryButton icon="back" onClick={() => setStep(step - 1)}>
-                    Back
-                  </TertiaryButton>
-                </div>
-              </Card>
-            </div>
-          </main>
-        )}
+        ) : null}
+
+        <TimetableStep
+          active={step === 2}
+          classes={classes}
+          subjects={subjects}
+          startDate={startDate}
+          endDate={endDate}
+          noExamWeekdays={noExamWeekdays}
+          daysOff={daysOff}
+          sittings={sittings}
+          maxPerDay={maxPerDay}
+          maxParallel={maxParallel}
+          earlyFirst={earlyFirst}
+          heavySeparate={heavySeparate}
+          onBack={() => setStep(1)}
+        />
       </div>
     </div>
   );
