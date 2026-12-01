@@ -35,9 +35,12 @@ function SchoolWorkspaceSelector({ onSelect }) {
   const [newSchoolName, setNewSchoolName] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
+  const [isSelecting, setIsSelecting] = useState(false);
   const [createError, setCreateError] = useState("");
+  const [selectionError, setSelectionError] = useState("");
   const [storageWarning, setStorageWarning] = useState("");
   const selectedSchoolRef = useRef(null);
+  const onSelectRef = useRef(onSelect);
 
   const reportStorageError = useCallback(() => {
     setStorageWarning(
@@ -45,16 +48,30 @@ function SchoolWorkspaceSelector({ onSelect }) {
     );
   }, []);
 
+  useEffect(() => {
+    onSelectRef.current = onSelect;
+  }, [onSelect]);
+
   const chooseSchool = useCallback(
-    (school) => {
-      selectedSchoolRef.current = school;
-      setSelectedSchool(school);
-      onSelect(school);
-      if (rememberSchool(school, reportStorageError)) {
-        setStorageWarning("");
+    async (school) => {
+      if (selectedSchoolRef.current?._id === school?._id) return;
+
+      setSelectionError("");
+      setIsSelecting(true);
+      try {
+        await onSelectRef.current(school);
+        selectedSchoolRef.current = school;
+        setSelectedSchool(school);
+        if (rememberSchool(school, reportStorageError)) {
+          setStorageWarning("");
+        }
+      } catch (error) {
+        setSelectionError(error.message);
+      } finally {
+        setIsSelecting(false);
       }
     },
-    [onSelect, reportStorageError],
+    [reportStorageError],
   );
 
   const applySchools = useCallback(
@@ -112,7 +129,7 @@ function SchoolWorkspaceSelector({ onSelect }) {
       setSchools((current) => [school, ...current]);
       setNewSchoolName("");
       setIsCreateOpen(false);
-      chooseSchool(school);
+      await chooseSchool(school);
     } catch (error) {
       setCreateError(error.message);
     } finally {
@@ -143,7 +160,7 @@ function SchoolWorkspaceSelector({ onSelect }) {
                 );
                 if (school) chooseSchool(school);
               }}
-              disabled={isLoading || schools.length === 0}
+              disabled={isLoading || isSelecting || schools.length === 0}
             >
               <option value="">
                 {isLoading ? "Loading schools..." : "Select a school"}
@@ -162,7 +179,7 @@ function SchoolWorkspaceSelector({ onSelect }) {
               setCreateError("");
               setIsCreateOpen((open) => !open);
             }}
-            disabled={isCreating}
+            disabled={isLoading || isCreating || isSelecting}
             aria-expanded={isCreateOpen}
           >
             {isCreateOpen ? "Cancel" : "Create school"}
@@ -173,6 +190,18 @@ function SchoolWorkspaceSelector({ onSelect }) {
       {isLoading && (
         <p className="mt-3 font-body text-body-sm text-light-on-surface-variant" role="status">
           Loading school workspaces...
+        </p>
+      )}
+
+      {isSelecting && (
+        <p className="mt-3 font-body text-body-sm text-light-on-surface-variant" role="status">
+          Switching workspace…
+        </p>
+      )}
+
+      {selectionError && (
+        <p className="mt-3 font-body text-body-sm text-light-error" role="alert">
+          Could not switch workspaces: {selectionError}
         </p>
       )}
 
@@ -223,7 +252,9 @@ function SchoolWorkspaceSelector({ onSelect }) {
           <button
             type="submit"
             className="inline-flex min-h-[42px] items-center justify-center rounded-md bg-light-primary px-4 font-label text-label-sm text-white transition hover:bg-light-primary/90 focus:outline-none focus-visible:ring-4 focus-visible:ring-light-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
-            disabled={isCreating || !newSchoolName.trim()}
+            disabled={
+              isLoading || isCreating || isSelecting || !newSchoolName.trim()
+            }
           >
             {isCreating ? "Creating..." : "Create workspace"}
           </button>
@@ -244,7 +275,7 @@ function SchoolWorkspaceSelector({ onSelect }) {
 
       <p className="mt-3 border-t border-light-outline pt-3 font-body text-body-sm text-light-on-surface-variant">
         This internal pilot uses workspace selection, not sign-in. Timetable
-        settings and saving will be connected in the next step.
+        settings and per-grade schedules save automatically to this workspace.
       </p>
     </section>
   );

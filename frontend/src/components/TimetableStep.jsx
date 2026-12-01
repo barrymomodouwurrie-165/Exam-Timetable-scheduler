@@ -1,9 +1,14 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   createExamPapers,
   generateTimetable,
   getExamDates,
 } from "../utils/timetable.js";
+import {
+  assignmentsFromMap,
+  assignmentsToMap,
+  scheduleMatchesRecord,
+} from "../utils/workspaceTimetable.js";
 
 const CLASS_COLORS = [
   "#168aad",
@@ -66,13 +71,21 @@ function TimetableStep({
   maxParallel,
   earlyFirst,
   heavySeparate,
+  schedules,
+  onScheduleUpdate,
   onBack,
 }) {
-  const [fixedAssignments, setFixedAssignments] = useState({});
   const [selectedPaperId, setSelectedPaperId] = useState(null);
-  const [generationVersion, setGenerationVersion] = useState(0);
   const [copyMessage, setCopyMessage] = useState("");
 
+  const savedSchedule = schedules.find(
+    (scheduleForGrade) => scheduleForGrade.gradeId === selectedGradeId,
+  );
+  const fixedAssignments = useMemo(
+    () => assignmentsToMap(savedSchedule?.fixedAssignments),
+    [savedSchedule],
+  );
+  const seed = savedSchedule?.seed ?? 1;
   const papers = useMemo(
     () => createExamPapers(subjects, classes),
     [subjects, classes],
@@ -102,7 +115,7 @@ function TimetableStep({
             earlyFirst,
             heavySeparate,
             fixedAssignments: activeFixedAssignments,
-            seed: generationVersion + 1,
+            seed,
           })
         : null,
     [
@@ -116,9 +129,31 @@ function TimetableStep({
       earlyFirst,
       heavySeparate,
       activeFixedAssignments,
-      generationVersion,
+      seed,
     ],
   );
+
+  useEffect(() => {
+    if (!active || !schedule?.ok) return;
+
+    const nextSchedule = {
+      gradeId: selectedGradeId,
+      seed,
+      assignments: assignmentsFromMap(schedule.assignments),
+      fixedAssignments: assignmentsFromMap(activeFixedAssignments),
+    };
+    if (!scheduleMatchesRecord(savedSchedule, nextSchedule)) {
+      onScheduleUpdate(nextSchedule);
+    }
+  }, [
+    active,
+    activeFixedAssignments,
+    onScheduleUpdate,
+    savedSchedule,
+    schedule,
+    seed,
+    selectedGradeId,
+  ]);
 
   const assignedPapers = useMemo(() => {
     if (!schedule?.ok) return [];
@@ -150,17 +185,37 @@ function TimetableStep({
         ...activeFixedAssignments,
         [paper.id]: { dayIndex, sittingIndex: 0 },
       },
-      seed: generationVersion + 1,
+      seed,
     }).ok;
   };
 
   const moveSelectedPaper = (dayIndex) => {
     if (!selectedPaper) return;
-    setFixedAssignments((current) => ({
-      ...current,
-      [selectedPaper.id]: { dayIndex, sittingIndex: 0 },
-    }));
+    onScheduleUpdate({
+      gradeId: selectedGradeId,
+      seed,
+      fixedAssignments: assignmentsFromMap({
+        ...activeFixedAssignments,
+        [selectedPaper.id]: { dayIndex, sittingIndex: 0 },
+      }),
+    });
     setSelectedPaperId(null);
+  };
+
+  const clearFixedAssignments = () => {
+    onScheduleUpdate({
+      gradeId: selectedGradeId,
+      seed,
+      fixedAssignments: [],
+    });
+  };
+
+  const tryAnotherArrangement = () => {
+    onScheduleUpdate({
+      gradeId: selectedGradeId,
+      seed: seed + 1,
+      fixedAssignments: assignmentsFromMap(activeFixedAssignments),
+    });
   };
 
   const copyTimetable = async () => {
@@ -312,7 +367,7 @@ function TimetableStep({
           <button
             type="button"
             disabled={!schedule?.ok}
-            onClick={() => setGenerationVersion((version) => version + 1)}
+            onClick={tryAnotherArrangement}
             className="inline-flex min-h-9 items-center rounded-md border border-light-outline px-3 font-label text-label-sm text-light-on-surface transition hover:bg-light-surface-variant disabled:cursor-not-allowed disabled:opacity-50"
           >
             Try another arrangement
@@ -345,7 +400,7 @@ function TimetableStep({
       {fixedCount > 0 && (
         <button
           type="button"
-          onClick={() => setFixedAssignments({})}
+          onClick={clearFixedAssignments}
           className="self-start font-label text-label-sm text-light-primary underline"
         >
           Clear {fixedCount === 1 ? "fixed move" : `${fixedCount} fixed moves`}

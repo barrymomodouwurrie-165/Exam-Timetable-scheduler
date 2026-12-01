@@ -96,11 +96,14 @@ const ClassesStep = ({
     );
   };
 
-  const nextId = useRef(100);
-  const uid = () => ++nextId.current;
+  const fallbackId = useRef(0);
+  const uid = () =>
+    globalThis.crypto?.randomUUID?.() ||
+    `generated-${Date.now()}-${fallbackId.current++}`;
 
   const addClass = () => {
     onEdited();
+    const id = uid();
     setClasses((cur) => {
       const gradeClassCount = cur.filter(
         (schoolClass) => schoolClass.gradeId === selectedGradeId,
@@ -108,7 +111,7 @@ const ClassesStep = ({
       return [
         ...cur,
         {
-          id: uid(),
+          id,
           gradeId: selectedGradeId,
           name: `Stream ${gradeClassCount + 1}`,
         },
@@ -160,10 +163,11 @@ const ClassesStep = ({
 
   const addSubject = () => {
     onEdited();
+    const id = uid();
     setSubjects((cur) => [
       ...cur,
       {
-        id: uid(),
+        id,
         gradeId: selectedGradeId,
         name: "",
         cls: [],
