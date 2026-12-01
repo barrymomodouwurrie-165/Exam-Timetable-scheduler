@@ -1,44 +1,45 @@
 
-const SetUpStep = (
-    {
-        Card,
-        Field,
-        SectionLabel,
-        Switch,
-        TertiaryButton,
-        Icon,
-        sittings,
-        updateSitting,
-        startDate,
-        setStartDate,  
-        endDate,
-        setEndDate,
-        schoolName,
-        setSchoolName,
-        noExamWeekdays,
-        toggleWeekday,
-        daysOff,
-        dayOffInput,
-        setDayOffInput,
-        addDayOff,
-        setDaysOff,
-        maxParallel,
-        setMaxParallel,
-        earlyFirst,
-        setEarlyFirst,
-        heavySeparate,
-        setHeavySeparate,
-        examDays,
-        formatDay,
-        formatDuration,
-        minutesBetween,
-        inputBase,
-        setStep,
-        operator: Operator,
-        stat: Stat,
-        WEEKDAYS,
-}
-) => {
+import {
+  Card,
+  Field,
+  Operator,
+  SectionLabel,
+  Switch,
+  inputBase,
+} from "./SetupUi.jsx";
+import { Icon, Stat, TertiaryButton } from "./UiPrimitives.jsx";
+import {
+  WEEKDAYS,
+  formatDay,
+  formatDuration,
+  minutesBetween,
+} from "../utils/examSetup.js";
+
+const SetUpStep = ({
+  sittings,
+  updateSitting,
+  startDate,
+  setStartDate,
+  endDate,
+  setEndDate,
+  schoolName,
+  setSchoolName,
+  noExamWeekdays,
+  toggleWeekday,
+  daysOff,
+  dayOffInput,
+  setDayOffInput,
+  addDayOff,
+  setDaysOff,
+  maxParallel,
+  setMaxParallel,
+  earlyFirst,
+  setEarlyFirst,
+  heavySeparate,
+  setHeavySeparate,
+  examDays,
+  setStep,
+}) => {
   return (
     <div>
       <main
