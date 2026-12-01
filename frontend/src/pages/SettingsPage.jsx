@@ -13,8 +13,12 @@ import TimetableStep from "../components/TimetableStep.jsx";
 import WizardNavigation from "../components/WizardNavigation.jsx";
 import { Icon } from "../components/UiPrimitives.jsx";
 import { countExamDays } from "../utils/examSetup.js";
-import { createDefaultSubjectsForGrade } from "../data/defaultSchool.js";
 import {
+  createDefaultClassesForGrade,
+  createDefaultSubjectsForGrade,
+} from "../data/defaultSchool.js";
+import {
+  CURRICULUM_VERSION,
   configurationFromTimetable,
   createDefaultConfiguration,
   createTimetablePayload,
@@ -147,10 +151,12 @@ const SettingsPage = () => {
 
     const id = `grade-${nextGradeId.current++}`;
     const grade = { id, name: name.trim() };
-    const defaultSubjects = createDefaultSubjectsForGrade(grade);
+    const defaultClasses = createDefaultClassesForGrade(grade);
+    const defaultSubjects = createDefaultSubjectsForGrade(grade, defaultClasses);
     setConfiguration((current) => ({
       ...current,
       grades: [...current.grades, grade],
+      classes: [...current.classes, ...defaultClasses],
       subjects: [...current.subjects, ...defaultSubjects],
       selectedGradeId: id,
     }));
@@ -306,7 +312,8 @@ const SettingsPage = () => {
         const loadedConfiguration = configurationFromTimetable(record);
         const loadedPayload = createTimetablePayload(loadedConfiguration);
         const needsCurriculumMigration =
-          record && Number(record.curriculumVersion || 0) < 1;
+          record &&
+          Number(record.curriculumVersion || 0) < CURRICULUM_VERSION;
         recordIdBySchool.current.set(schoolId, record?._id || null);
         nextGradeId.current = getNextGradeNumber(loadedConfiguration.grades);
         setConfiguration(loadedConfiguration);

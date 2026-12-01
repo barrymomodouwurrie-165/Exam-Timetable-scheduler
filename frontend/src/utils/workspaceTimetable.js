@@ -1,4 +1,5 @@
 import {
+  createDefaultClassesForGrade,
   createDefaultSubjectsForGrade,
   DEFAULT_CLASSES,
   DEFAULT_GRADES,
@@ -6,7 +7,7 @@ import {
   getGradeBand,
 } from "../data/defaultSchool.js";
 
-const CURRICULUM_VERSION = 1;
+export const CURRICULUM_VERSION = 2;
 const LEGACY_JUNIOR_SUBJECTS = [
   { name: "Civic Education", core: true, heavy: false },
   { name: "Mathematics", core: true, heavy: true },
@@ -174,7 +175,7 @@ export function configurationFromTimetable(record) {
     ? record.grades.map((grade) => ({ id: String(grade.id), name: grade.name }))
     : defaults.grades;
   const settings = record.settings || {};
-  const classes = Array.isArray(record.classes)
+  let classes = Array.isArray(record.classes)
     ? record.classes.map((schoolClass) => ({
         ...schoolClass,
         id: String(schoolClass.id),
@@ -200,10 +201,12 @@ export function configurationFromTimetable(record) {
         getGradeBand(grade) === "junior" &&
         isLegacyJuniorSubjectList(grade.id, gradeSubjects);
 
-      const needsSeniorCatalog =
-        ["g10", "g11"].includes(grade.id) &&
-        gradeSubjects.length === 0 &&
-        getGradeBand(grade) === "senior";
+      const gradeNumber = Number(
+        /\d+/.exec(grade.name || "")?.[0] ||
+          /\d+/.exec(grade.id || "")?.[0],
+      );
+      const needsSeniorSetup =
+        [10, 11].includes(gradeNumber) && getGradeBand(grade) === "senior";
 
       if (isOldJuniorCatalog) {
         const migratedSubjects = migrateLegacyJuniorSubjects(
@@ -214,10 +217,41 @@ export function configurationFromTimetable(record) {
         subjects = subjects
           .filter((subject) => subject.gradeId !== grade.id)
           .concat(migratedSubjects);
-      } else if (needsSeniorCatalog) {
-        subjects = subjects
-          .filter((subject) => subject.gradeId !== grade.id)
-          .concat(createDefaultSubjectsForGrade(grade, classes));
+      } else if (needsSeniorSetup) {
+        const seniorClasses = createDefaultClassesForGrade(grade);
+        const existingClassIds = new Set(classes.map(({ id }) => id));
+        classes = [
+          ...classes,
+          ...seniorClasses.filter(({ id }) => !existingClassIds.has(id)),
+        ];
+        const defaultSubjects = createDefaultSubjectsForGrade(grade, classes);
+        const subjectsById = new Map(
+          gradeSubjects.map((subject) => [subject.id, subject]),
+        );
+        const isUnassignedDefaultCatalog =
+          gradeSubjects.length === defaultSubjects.length &&
+          defaultSubjects.every((subject) => {
+            const existing = subjectsById.get(subject.id);
+            return (
+              existing?.name === subject.name &&
+              existing.cls.length === 0 &&
+              existing.tog === false
+            );
+          });
+
+        if (gradeSubjects.length === 0) {
+          subjects = subjects.concat(defaultSubjects);
+        } else if (isUnassignedDefaultCatalog) {
+          subjects = subjects
+            .filter((subject) => subject.gradeId !== grade.id)
+            .concat(
+              defaultSubjects.map((subject) => ({
+                ...subjectsById.get(subject.id),
+                cls: subject.cls,
+                tog: subject.tog,
+              })),
+            );
+        }
       }
     }
   }

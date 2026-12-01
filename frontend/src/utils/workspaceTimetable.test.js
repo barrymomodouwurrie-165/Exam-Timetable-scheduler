@@ -4,6 +4,7 @@ import {
   assignmentsFromMap,
   assignmentsToMap,
   configurationFromTimetable,
+  CURRICULUM_VERSION,
   createDefaultConfiguration,
   createTimetablePayload,
   scheduleMatchesRecord,
@@ -40,7 +41,7 @@ test("configuration payload normalizes IDs and numeric settings", () => {
   const payload = createTimetablePayload(configuration);
 
   assert.equal(payload.settings.maxParallel, 3);
-  assert.equal(payload.curriculumVersion, 1);
+  assert.equal(payload.curriculumVersion, CURRICULUM_VERSION);
   assert.equal(payload.classes.at(-1).id, "101");
   assert.deepEqual(payload.subjects.at(-1).cls, ["101"]);
   assert.equal(payload.subjects.at(-1).category, "elective");
@@ -96,6 +97,33 @@ test("junior and senior grades receive their separate subject catalogs", () => {
       seniorNames,
     );
   }
+
+  const grade12StreamNames = DEFAULT_CLASSES.filter(
+    (schoolClass) => schoolClass.gradeId === "g12",
+  ).map((schoolClass) => schoolClass.name);
+  for (const gradeId of ["g10", "g11"]) {
+    const gradeClasses = DEFAULT_CLASSES.filter(
+      (schoolClass) => schoolClass.gradeId === gradeId,
+    );
+    assert.deepEqual(
+      gradeClasses.map((schoolClass) => schoolClass.name),
+      grade12StreamNames.map((name) => name.replace(/^12/, gradeId.slice(1))),
+    );
+    assert.equal(gradeClasses.length, 8);
+
+    const gradeSubjects = DEFAULT_SUBJECTS.filter(
+      (subject) => subject.gradeId === gradeId,
+    );
+    assert.deepEqual(
+      gradeSubjects.find((subject) => subject.name === "Animal Husbandry").cls,
+      [`class-${gradeId}-agric`],
+    );
+    assert.equal(
+      gradeSubjects.find((subject) => subject.name === "Civic Education").cls
+        .length,
+      8,
+    );
+  }
 });
 
 test("older saved workspaces migrate subject catalogs only once", () => {
@@ -132,7 +160,7 @@ test("older saved workspaces migrate subject catalogs only once", () => {
     (subject) => subject.gradeId === "g12",
   ).map((subject) => subject.name);
 
-  assert.equal(migrated.curriculumVersion, 1);
+  assert.equal(migrated.curriculumVersion, CURRICULUM_VERSION);
   assert.equal(
     migrated.subjects.filter((subject) => subject.gradeId === "g7").length,
     15,
@@ -144,11 +172,18 @@ test("older saved workspaces migrate subject catalogs only once", () => {
         .map((subject) => subject.name),
       seniorNames,
     );
+    assert.deepEqual(
+      migrated.classes
+        .filter((schoolClass) => schoolClass.gradeId === gradeId)
+        .map((schoolClass) => schoolClass.name),
+      DEFAULT_CLASSES.filter((schoolClass) => schoolClass.gradeId === gradeId)
+        .map((schoolClass) => schoolClass.name),
+    );
   }
 
   const savedEmptyCatalog = configurationFromTimetable({
     ...legacyRecord,
-    curriculumVersion: 1,
+    curriculumVersion: CURRICULUM_VERSION,
     subjects: [],
   });
   assert.equal(savedEmptyCatalog.subjects.length, 0);
@@ -170,6 +205,32 @@ test("older saved workspaces migrate subject catalogs only once", () => {
       .cls,
     [],
   );
+
+  const previousSeniorSubjects = DEFAULT_SUBJECTS.filter((subject) =>
+    ["g10", "g11"].includes(subject.gradeId),
+  ).map((subject) => ({ ...subject, cls: [], tog: false }));
+  const upgradedVersionOne = configurationFromTimetable({
+    ...legacyRecord,
+    curriculumVersion: 1,
+    subjects: previousSeniorSubjects,
+  });
+  assert.equal(upgradedVersionOne.curriculumVersion, CURRICULUM_VERSION);
+  for (const gradeId of ["g10", "g11"]) {
+    assert.equal(
+      upgradedVersionOne.classes.filter(
+        (schoolClass) => schoolClass.gradeId === gradeId,
+      ).length,
+      8,
+    );
+    assert.equal(
+      upgradedVersionOne.subjects.find(
+        (subject) =>
+          subject.gradeId === gradeId &&
+          subject.name === "Animal Husbandry",
+      ).cls[0],
+      `class-${gradeId}-agric`,
+    );
+  }
 });
 
 test("saved per-grade assignments round-trip for generation", () => {

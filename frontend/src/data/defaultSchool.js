@@ -7,22 +7,40 @@ export const DEFAULT_GRADES = [
   { id: "g12", name: "Grade 12" },
 ];
 
+const SENIOR_STREAMS = [
+  { key: "agric", name: "12AGRIC" },
+  { key: "art1", name: "12ART 1" },
+  { key: "art2", name: "12ART 2" },
+  { key: "art3", name: "12ART 3" },
+  { key: "business", name: "12BUSINESS CLASSES" },
+  { key: "science", name: "12SCIENCE" },
+  { key: "technical", name: "12 TECHNICAL" },
+  { key: "homeEconomics", idSuffix: "home-economics", name: "12 HOME ECONOMICS" },
+];
+
+export function createDefaultClassesForGrade(grade) {
+  if (getGradeBand(grade) !== "senior") return [];
+  const gradeNumber =
+    /\d+/.exec(grade.name || "")?.[0] || /\d+/.exec(grade.id || "")?.[0];
+  if (!gradeNumber) return [];
+
+  return SENIOR_STREAMS.map((stream) => ({
+    id: `class-${grade.id}-${stream.idSuffix || stream.key}`,
+    gradeId: String(grade.id),
+    name: stream.name.replace(/^12/, gradeNumber),
+  }));
+}
+
 export const DEFAULT_CLASSES = [
   { id: "class-g7", gradeId: "g7", name: "Grade 7" },
   { id: "class-g8", gradeId: "g8", name: "Grade 8" },
   { id: "class-g9", gradeId: "g9", name: "Grade 9" },
-  { id: "class-g12-agric", gradeId: "g12", name: "12AGRIC" },
-  { id: "class-g12-art1", gradeId: "g12", name: "12ART 1" },
-  { id: "class-g12-art2", gradeId: "g12", name: "12ART 2" },
-  { id: "class-g12-art3", gradeId: "g12", name: "12ART 3" },
-  { id: "class-g12-business", gradeId: "g12", name: "12BUSINESS CLASSES" },
-  { id: "class-g12-science", gradeId: "g12", name: "12SCIENCE" },
-  { id: "class-g12-technical", gradeId: "g12", name: "12 TECHNICAL" },
-  {
-    id: "class-g12-home-economics",
-    gradeId: "g12",
-    name: "12 HOME ECONOMICS",
-  },
+  ...["g10", "g11", "g12"].flatMap((gradeId) =>
+    createDefaultClassesForGrade({
+      id: gradeId,
+      name: `Grade ${gradeId.slice(1)}`,
+    }),
+  ),
 ];
 
 const JUNIOR_SUBJECTS = [
@@ -43,16 +61,12 @@ const JUNIOR_SUBJECTS = [
   { name: "Technical Drawing", category: "elective" },
 ];
 
-const GRADE_12_CLASSES = {
-  agric: "class-g12-agric",
-  art1: "class-g12-art1",
-  art2: "class-g12-art2",
-  art3: "class-g12-art3",
-  business: "class-g12-business",
-  science: "class-g12-science",
-  technical: "class-g12-technical",
-  homeEconomics: "class-g12-home-economics",
-};
+const GRADE_12_CLASSES = Object.fromEntries(
+  SENIOR_STREAMS.map((stream) => [
+    stream.key,
+    `class-g12-${stream.idSuffix || stream.key}`,
+  ]),
+);
 
 const GRADE_12_PAPERS = [
   { name: "Civic Education", classes: Object.values(GRADE_12_CLASSES), core: true },
@@ -189,12 +203,34 @@ export function createDefaultSubjectsForGrade(grade, schoolClasses = []) {
   }
 
   if (gradeBand === "senior") {
+    const gradeClassIdsByStream = new Map(
+      SENIOR_STREAMS.map((stream) => [
+        stream.key,
+        schoolClasses.find(
+          (schoolClass) =>
+            schoolClass.id ===
+            `class-${gradeId}-${stream.idSuffix || stream.key}`,
+        )?.id,
+      ]),
+    );
+    const streamByGrade12ClassId = new Map(
+      Object.entries(GRADE_12_CLASSES).map(([stream, classId]) => [
+        classId,
+        stream,
+      ]),
+    );
+
     return GRADE_12_PAPERS.map((paper, index) => ({
       id: `${gradeId}-subject-${index + 1}`,
       gradeId,
       name: paper.name,
-      cls: [],
-      tog: false,
+      cls: paper.classes
+        .map((classId) => {
+          const stream = streamByGrade12ClassId.get(classId);
+          return stream ? gradeClassIdsByStream.get(stream) : undefined;
+        })
+        .filter(Boolean),
+      tog: paper.classes.length > 1,
       core: Boolean(paper.core),
       heavy: Boolean(paper.heavy),
     }));
@@ -207,16 +243,7 @@ export const DEFAULT_SUBJECTS = [
   ...DEFAULT_GRADES.filter(({ id }) => ["g7", "g8", "g9"].includes(id)).flatMap(
     (grade) => createDefaultSubjectsForGrade(grade, DEFAULT_CLASSES),
   ),
-  ...DEFAULT_GRADES.filter(({ id }) => ["g10", "g11"].includes(id)).flatMap(
-    (grade) => createDefaultSubjectsForGrade(grade),
+  ...DEFAULT_GRADES.filter(({ id }) => ["g10", "g11", "g12"].includes(id)).flatMap(
+    (grade) => createDefaultSubjectsForGrade(grade, DEFAULT_CLASSES),
   ),
-  ...GRADE_12_PAPERS.map((paper, index) => ({
-    id: `g12-subject-${index + 1}`,
-    gradeId: "g12",
-    name: paper.name,
-    cls: paper.classes,
-    tog: paper.classes.length > 1,
-    core: Boolean(paper.core),
-    heavy: Boolean(paper.heavy),
-  })),
 ];
