@@ -121,7 +121,7 @@ export function generateTimetable({
     if (classPapers.length > dates.length * perDaySlotCapacity) {
       return {
         ok: false,
-        error: `${schoolClass.name || "A class"} has ${classPapers.length} papers, but the selected dates and rules allow only ${dates.length * perDaySlotCapacity}. Add exam days or increase the available daily slots by adjusting the daily limit and sittings.`,
+        error: `${schoolClass.name || "A class"} has ${classPapers.length} papers, but the selected dates and rules allow only ${dates.length * perDaySlotCapacity}. Add exam days or remove/reassign papers.`,
       };
     }
     if (

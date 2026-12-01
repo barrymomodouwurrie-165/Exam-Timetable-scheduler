@@ -3,6 +3,11 @@ import ClassesStep from "../components/ClassesStep";
 import SetUpStep from "../components/SetUpStep";
 import TimetableStep from "../components/TimetableStep.jsx";
 import { Icon, Stat, TertiaryButton } from "../components/UiPrimitives.jsx";
+import {
+  DEFAULT_CLASSES,
+  DEFAULT_GRADES,
+  DEFAULT_SUBJECTS,
+} from "../data/defaultSchool.js";
 
 const STEPS = ["Setup", "Classes and subjects", "Timetable"];
 
@@ -158,232 +163,39 @@ const SettingsPage = () => {
   const [step, setStep] = useState(0);
   const stepTabRefs = useRef([]);
 
-  const [startDate, setStartDate] = useState("2026-12-07");
-  const [endDate, setEndDate] = useState("2026-12-18");
+  const [startDate, setStartDate] = useState("2026-11-30");
+  const [endDate, setEndDate] = useState("2026-12-14");
+  const [schoolName, setSchoolName] = useState("");
   const [noExamWeekdays, setNoExamWeekdays] = useState([6, 0]);
-  const [daysOff, setDaysOff] = useState([]);
+  const [daysOff, setDaysOff] = useState(["2026-12-03", "2026-12-04"]);
   const [dayOffInput, setDayOffInput] = useState("");
 
   const [sittings, setSittings] = useState([
-    { id: 1, name: "Morning", start: "08:30", end: "10:30" },
-    { id: 2, name: "Midday", start: "11:00", end: "13:00" },
+    { id: 1, name: "Examination", start: "08:30", end: "12:00" },
   ]);
 
-  const [maxPerDay, setMaxPerDay] = useState("2");
+  const maxPerDay = 1;
   const [maxParallel, setMaxParallel] = useState("0");
   const [earlyFirst, setEarlyFirst] = useState(true);
   const [heavySeparate, setHeavySeparate] = useState(true);
 
-  const [classes, setClasses] = useState([
-    { id: 1, name: "Grade 7" },
-    { id: 2, name: "Grade 8" },
-    { id: 3, name: "Grade 9" },
+  const [grades, setGrades] = useState(DEFAULT_GRADES);
+  const [selectedGradeId, setSelectedGradeId] = useState("g12");
+  const nextGradeId = useRef(1);
+  const [classes, setClasses] = useState(DEFAULT_CLASSES);
 
-    { id: 4, name: "Science" },
-    { id: 5, name: "Arts" },
-    { id: 6, name: "Commerce" },
-    { id: 7, name: "Agric" },
-    { id: 8, name: "Technical" },
-    { id: 9, name: "Home Science" },
-  ]);
-
-  const JUNIOR = [1, 2, 3];
-  const SENIOR = [4, 5, 6];
-  const ALL = [1, 2, 3, 4, 5, 6];
-  const [subjects, setSubjects] = useState([
-    
-    { id: 11, name: "English", cls: ALL, tog: true, core: true, heavy: false },
-    {
-      id: 12,
-      name: "Mathematics",
-      cls: ALL,
-      tog: false,
-      core: true,
-      heavy: true,
-    },
-    {
-      id: 13,
-      name: "Civic Education",
-      cls: ALL,
-      tog: false,
-      core: true,
-      heavy: true,
-    },
-    { id: 14, name: "French", cls: ALL, tog: false, core: false, heavy: false },
-
-    {
-      id: 16,
-      name: "Agricultural Science",
-      cls: ALL,
-      tog: false,
-      core: false,
-      heavy: false,
-    },
-    { id: 17, name: "ICT", cls: ALL, tog: false, core: false, heavy: false },
-    {
-      id: 18,
-      name: "Islamic Studies",
-      cls: ALL,
-      tog: false,
-      core: false,
-      heavy: false,
-    },
-    {
-      id: 19,
-      name: "Christian Religious Studies",
-      cls: ALL,
-      tog: false,
-      core: false,
-      heavy: false,
-    },
-
-    {
-      id: 22,
-      name: "Social and Environmental Studies",
-      cls: JUNIOR,
-      tog: false,
-      core: false,
-      heavy: false,
-    },
-    {
-      id: 23,
-      name: "Home Economics",
-      cls: JUNIOR,
-      tog: false,
-      core: false,
-      heavy: false,
-    },
-    {
-      id: 24,
-      name: "Business Studies",
-      cls: JUNIOR,
-      tog: false,
-      core: false,
-      heavy: false,
-    },
-    {
-      id: 25,
-      name: "Creative Arts",
-      cls: JUNIOR,
-      tog: false,
-      core: false,
-      heavy: false,
-    },
-    {
-      id: 26,
-      name: "Physical and Health Education",
-      cls: JUNIOR,
-      tog: false,
-      core: false,
-      heavy: false,
-    },
-
-    {
-      id: 31,
-      name: "Biology",
-      cls: SENIOR,
-      tog: true,
-      core: false,
-      heavy: true,
-    },
-    {
-      id: 32,
-      name: "Chemistry",
-      cls: SENIOR,
-      tog: true,
-      core: false,
-      heavy: true,
-    },
-    {
-      id: 33,
-      name: "Physics",
-      cls: SENIOR,
-      tog: true,
-      core: false,
-      heavy: true,
-    },
-    {
-      id: 34,
-      name: "Further Mathematics",
-      cls: SENIOR,
-      tog: true,
-      core: false,
-      heavy: true,
-    },
-    {
-      id: 35,
-      name: "Economics",
-      cls: SENIOR,
-      tog: true,
-      core: false,
-      heavy: true,
-    },
-    {
-      id: 36,
-      name: "Accounting",
-      cls: SENIOR,
-      tog: true,
-      core: false,
-      heavy: true,
-    },
-    {
-      id: 37,
-      name: "Commerce",
-      cls: SENIOR,
-      tog: true,
-      core: false,
-      heavy: false,
-    },
-    {
-      id: 38,
-      name: "Geography",
-      cls: SENIOR,
-      tog: true,
-      core: false,
-      heavy: false,
-    },
-    {
-      id: 39,
-      name: "History",
-      cls: SENIOR,
-      tog: true,
-      core: false,
-      heavy: false,
-    },
-    {
-      id: 40,
-      name: "Government",
-      cls: SENIOR,
-      tog: true,
-      core: false,
-      heavy: false,
-    },
-    {
-      id: 41,
-      name: "Literature in English",
-      cls: SENIOR,
-      tog: true,
-      core: false,
-      heavy: true,
-    },
-    {
-      id: 42,
-      name: "Food and Nutrition",
-      cls: SENIOR,
-      tog: true,
-      core: false,
-      heavy: false,
-    },
-    {
-      id: 43,
-      name: "Technical Drawing",
-      cls: SENIOR,
-      tog: true,
-      core: false,
-      heavy: false,
-    },
-  ]);
+  const [subjects, setSubjects] = useState(DEFAULT_SUBJECTS);
   const [isExample, setIsExample] = useState(true);
+
+  const selectedGrade = grades.find((grade) => grade.id === selectedGradeId);
+  const gradeClasses = useMemo(
+    () => classes.filter((schoolClass) => schoolClass.gradeId === selectedGradeId),
+    [classes, selectedGradeId],
+  );
+  const gradeSubjects = useMemo(
+    () => subjects.filter((subject) => subject.gradeId === selectedGradeId),
+    [subjects, selectedGradeId],
+  );
 
   const examDays = useMemo(
     () => countExamDays(startDate, endDate, noExamWeekdays, daysOff),
@@ -425,19 +237,32 @@ const SettingsPage = () => {
       cur.map((s) => (s.id === id ? { ...s, [field]: value } : s)),
     );
 
-  const addSitting = () =>
-    setSittings((cur) => [
-      ...cur,
-      {
-        id: Date.now(),
-        name: `Sitting ${cur.length + 1}`,
-        start: "14:00",
-        end: "16:00",
-      },
-    ]);
+  const addGrade = (name) => {
+    const normalizedName = name.trim().toLocaleLowerCase();
+    if (
+      grades.some(
+        (grade) => grade.name.trim().toLocaleLowerCase() === normalizedName,
+      )
+    ) {
+      return false;
+    }
 
-  const removeSitting = (id) =>
-    setSittings((cur) => cur.filter((s) => s.id !== id));
+    const id = `grade-${nextGradeId.current++}`;
+    setGrades((current) => [...current, { id, name: name.trim() }]);
+    setSelectedGradeId(id);
+    setIsExample(false);
+    return true;
+  };
+
+  const clearSelectedGrade = () => {
+    setClasses((current) =>
+      current.filter((schoolClass) => schoolClass.gradeId !== selectedGradeId),
+    );
+    setSubjects((current) =>
+      current.filter((subject) => subject.gradeId !== selectedGradeId),
+    );
+    setIsExample(false);
+  };
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-light-background px-8 pb-16 pt-4 font-body text-light-on-background">
@@ -522,6 +347,8 @@ const SettingsPage = () => {
           <SetUpStep
             startDate={startDate}
             endDate={endDate}
+            schoolName={schoolName}
+            setSchoolName={setSchoolName}
             noExamWeekdays={noExamWeekdays}
             daysOff={daysOff}
             dayOffInput={dayOffInput}
@@ -530,15 +357,12 @@ const SettingsPage = () => {
             setNoExamWeekdays={setNoExamWeekdays}
             setDaysOff={setDaysOff}
             setDayOffInput={setDayOffInput}
-            removeSitting={removeSitting}
             updateSitting={updateSitting}
-            addSitting={addSitting}
             addDayOff={addDayOff}
             examDays={examDays}
             toggleWeekday={toggleWeekday}
             sittings={sittings}
             maxPerDay={maxPerDay}
-            setMaxPerDay={setMaxPerDay}
             maxParallel={maxParallel}
             setMaxParallel={setMaxParallel}
             earlyFirst={earlyFirst}
@@ -562,17 +386,17 @@ const SettingsPage = () => {
           />
         ) : step === 1 ? (
           <ClassesStep
-            classes={classes}
+            classes={gradeClasses}
             setClasses={setClasses}
-            subjects={subjects}
+            subjects={gradeSubjects}
             setSubjects={setSubjects}
             isExample={isExample}
+            grades={grades}
+            selectedGradeId={selectedGradeId}
+            setSelectedGradeId={setSelectedGradeId}
+            onAddGrade={addGrade}
             onEdited={() => setIsExample(false)}
-            onClear={() => {
-              setClasses([]);
-              setSubjects([]);
-              setIsExample(false);
-            }}
+            onClear={clearSelectedGrade}
             onBack={() => setStep(0)}
             onNext={() => setStep(2)}
           />
@@ -580,8 +404,13 @@ const SettingsPage = () => {
 
         <TimetableStep
           active={step === 2}
-          classes={classes}
-          subjects={subjects}
+          classes={gradeClasses}
+          subjects={gradeSubjects}
+          grades={grades}
+          selectedGradeId={selectedGradeId}
+          setSelectedGradeId={setSelectedGradeId}
+          gradeName={selectedGrade?.name || "Selected grade"}
+          schoolName={schoolName}
           startDate={startDate}
           endDate={endDate}
           noExamWeekdays={noExamWeekdays}

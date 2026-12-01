@@ -8,13 +8,13 @@ const SetUpStep = (
         TertiaryButton,
         Icon,
         sittings,
-        addSitting,
-        removeSitting,
         updateSitting,
         startDate,
         setStartDate,  
         endDate,
         setEndDate,
+        schoolName,
+        setSchoolName,
         noExamWeekdays,
         toggleWeekday,
         daysOff,
@@ -22,8 +22,6 @@ const SetUpStep = (
         setDayOffInput,
         addDayOff,
         setDaysOff,
-        maxPerDay,
-        setMaxPerDay,
         maxParallel,
         setMaxParallel,
         earlyFirst,
@@ -56,6 +54,15 @@ const SetUpStep = (
             subtitle="When do the exams start and end?"
           >
             <div className="grid grid-cols-2 gap-3">
+              <Field label="School name" className="col-span-2 min-w-0">
+                <input
+                  type="text"
+                  className={inputBase}
+                  value={schoolName}
+                  onChange={(e) => setSchoolName(e.target.value)}
+                  placeholder="Enter your school name"
+                />
+              </Field>
               <Field label="First day" className="min-w-0">
                 <input
                   type="date"
@@ -147,94 +154,45 @@ const SetUpStep = (
 
           <Card
             icon="clock"
-            title="Sittings each day"
-            subtitle="Each paper takes one sitting. Add a third sitting if you need more room."
+            title="Shared exam time"
+            subtitle="All streams in the selected grade sit their paper at this time each exam day."
           >
-            <div className="flex flex-col gap-3">
-              {sittings.map((s, i) => {
-                const mins = minutesBetween(s.start, s.end);
-                const bad = mins !== null && mins <= 0;
-                return (
-                  <div
-                    key={s.id}
-                    className="rounded-lg border border-light-outline bg-light-surface-variant/50 p-3"
-                  >
-                    <div className="mb-2 flex items-center justify-between">
-                      <span className="inline-flex items-center gap-2 font-label text-label-xs uppercase tracking-[0.08em] text-light-on-surface-variant">
-                        <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-light-primary text-[11px] text-white tabular-nums">
-                          {i + 1}
-                        </span>
-                        Sitting
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        {mins !== null && (
-                          <span
-                            className={`rounded-full px-2 py-0.5 font-label text-label-xs tabular-nums ${
-                              bad
-                                ? "bg-light-error-container text-light-error"
-                                : "bg-light-primary-container text-light-primary"
-                            }`}
-                          >
-                            {formatDuration(mins)}
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          aria-label="Remove sitting"
-                          disabled={sittings.length === 1}
-                          onClick={() => removeSitting(s.id)}
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-light-on-surface-variant transition hover:bg-light-error-container hover:text-light-error focus:outline-none focus-visible:ring-4 focus-visible:ring-light-error/20 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-light-on-surface-variant"
-                        >
-                          <Icon name="x" className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <Field label="Name" className="col-span-2 min-w-0">
-                        <input
-                          type="text"
-                          className={inputBase}
-                          value={s.name}
-                          onChange={(e) =>
-                            updateSitting(s.id, "name", e.target.value)
-                          }
-                        />
-                      </Field>
-                      <Field label="Starts" className="min-w-0">
-                        <input
-                          type="time"
-                          className={inputBase}
-                          value={s.start}
-                          onChange={(e) =>
-                            updateSitting(s.id, "start", e.target.value)
-                          }
-                        />
-                      </Field>
-                      <Field label="Ends" className="min-w-0">
-                        <input
-                          type="time"
-                          className={`${inputBase} ${
-                            bad
-                              ? "border-light-error! focus:ring-light-error/15!"
-                              : ""
-                          }`}
-                          value={s.end}
-                          onChange={(e) =>
-                            updateSitting(s.id, "end", e.target.value)
-                          }
-                        />
-                      </Field>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="mt-auto">
-              <TertiaryButton icon="plus" onClick={addSitting}>
-                Add a sitting
-              </TertiaryButton>
-            </div>
+            {sittings[0] && (
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-label text-label-sm text-light-on-surface">
+                    One sitting per day
+                  </span>
+                  <span className="rounded-full bg-light-primary-container px-2 py-0.5 font-label text-label-xs text-light-primary tabular-nums">
+                    {formatDuration(
+                      minutesBetween(sittings[0].start, sittings[0].end),
+                    )}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Field label="Starts" className="min-w-0">
+                    <input
+                      type="time"
+                      className={inputBase}
+                      value={sittings[0].start}
+                      onChange={(e) =>
+                        updateSitting(sittings[0].id, "start", e.target.value)
+                      }
+                    />
+                  </Field>
+                  <Field label="Ends" className="min-w-0">
+                    <input
+                      type="time"
+                      className={inputBase}
+                      value={sittings[0].end}
+                      onChange={(e) =>
+                        updateSitting(sittings[0].id, "end", e.target.value)
+                      }
+                    />
+                  </Field>
+                </div>
+              </div>
+            )}
           </Card>
 
           <Card
@@ -242,37 +200,14 @@ const SetUpStep = (
             title="Rules"
             subtitle="Limits the timetable must respect."
           >
-            <Field label="Most papers one class can write in a day">
-              <div className="relative">
-                <select
-                  className={`${inputBase} appearance-none pr-10`}
-                  value={maxPerDay}
-                  onChange={(e) => setMaxPerDay(e.target.value)}
-                >
-                  {[1, 2, 3, 4].map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-light-on-surface-variant"
-                >
-                  <path d="M6 9l6 6 6-6" />
-                </svg>
-              </div>
-            </Field>
+            <p className="font-body text-body-sm text-light-on-surface-variant">
+              Each stream writes at most one paper per exam date. Subjects
+              shared by selected streams are scheduled together.
+            </p>
 
             <Field
-              label="Most papers running at the same time in the school"
-              hint="Use this if you only have enough halls or invigilators for so many. Leave at 0 for no limit."
+              label="Most papers running at the same time for this grade"
+              hint="Use this if halls or invigilators limit the number of papers. Leave at 0 for no limit."
             >
               <input
                 type="number"

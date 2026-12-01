@@ -1,4 +1,4 @@
-import { useRef, useMemo } from "react";
+import { useRef, useMemo, useState } from "react";
 import SubjectList from "./SubjectList.jsx";
 import { Icon, Stat, TertiaryButton } from "./UiPrimitives.jsx";
 
@@ -60,12 +60,18 @@ const ClassesStep = ({
   subjects,
   setSubjects,
   isExample,
+  grades,
+  selectedGradeId,
+  setSelectedGradeId,
+  onAddGrade,
   onEdited,
   onClear,
   onBack,
   onNext,
 }) => {
   const scrollRef = useRef(null);
+  const [newGradeName, setNewGradeName] = useState("");
+  const [gradeError, setGradeError] = useState("");
   const papers = useMemo(
     () => countPapers(subjects, classes),
     [subjects, classes],
@@ -89,17 +95,41 @@ const ClassesStep = ({
       cur.map((s) => ({ ...s, cls: s.cls.filter((c) => c !== id) })),
     );
   };
- 
+
   const nextId = useRef(100);
   const uid = () => ++nextId.current;
 
   const addClass = () => {
     onEdited();
-    setClasses((cur) => [
-      ...cur,
-      { id: uid(), name: `Class ${cur.length + 1}` },
-    ]);
+    setClasses((cur) => {
+      const gradeClassCount = cur.filter(
+        (schoolClass) => schoolClass.gradeId === selectedGradeId,
+      ).length;
+      return [
+        ...cur,
+        {
+          id: uid(),
+          gradeId: selectedGradeId,
+          name: `Stream ${gradeClassCount + 1}`,
+        },
+      ];
+    });
     scrollTable({ left: 99999 });
+  };
+
+  const addGrade = (event) => {
+    event.preventDefault();
+    const name = newGradeName.trim();
+    if (!name) {
+      setGradeError("Enter a grade name.");
+      return;
+    }
+    if (!onAddGrade(name)) {
+      setGradeError("That grade already exists.");
+      return;
+    }
+    setNewGradeName("");
+    setGradeError("");
   };
 
   const updateSubject = (id, patch) => {
@@ -132,7 +162,15 @@ const ClassesStep = ({
     onEdited();
     setSubjects((cur) => [
       ...cur,
-      { id: uid(), name: "", cls: [], tog: false, core: false, heavy: false },
+      {
+        id: uid(),
+        gradeId: selectedGradeId,
+        name: "",
+        cls: [],
+        tog: false,
+        core: false,
+        heavy: false,
+      },
     ]);
     scrollTable({ top: 99999 });
   };
@@ -145,6 +183,54 @@ const ClassesStep = ({
       tabIndex={0}
       className="flex flex-col gap-5"
     >
+      <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border border-light-outline bg-light-surface p-4">
+        <label className="flex min-w-52 flex-col gap-1 font-label text-label-sm text-light-on-surface">
+          Grade to edit
+          <select
+            className={cellInput}
+            value={selectedGradeId}
+            onChange={(event) => {
+              setSelectedGradeId(event.target.value);
+              setGradeError("");
+            }}
+          >
+            {grades.map((grade) => (
+              <option key={grade.id} value={grade.id}>
+                {grade.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <form
+          onSubmit={addGrade}
+          className="flex min-w-65 flex-1 items-end gap-2"
+        >
+          <label className="flex min-w-0 flex-1 flex-col gap-1 font-label text-label-sm text-light-on-surface">
+            Add a grade
+            <input
+              type="text"
+              className={cellInput}
+              value={newGradeName}
+              onChange={(event) => setNewGradeName(event.target.value)}
+              placeholder="For example, Grade 13"
+              aria-describedby={gradeError ? "grade-error" : undefined}
+            />
+          </label>
+          <TertiaryButton type="submit" icon="plus">
+            Add grade
+          </TertiaryButton>
+        </form>
+        {gradeError && (
+          <p
+            id="grade-error"
+            role="alert"
+            className="w-full font-body text-body-sm text-light-error"
+          >
+            {gradeError}
+          </p>
+        )}
+      </div>
+
       {isExample && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-light-warning/30 bg-light-warning-container p-3.5 text-light-on-warning-container shadow-sm">
           <span className="inline-flex h-9 w-9 flex-none items-center justify-center rounded-full bg-light-warning/15 text-light-warning">
@@ -152,23 +238,24 @@ const ClassesStep = ({
           </span>
           <p className="min-w-0 flex-1 basis-65 font-body text-body-md text-pretty">
             <strong className="font-semibold">Example school loaded.</strong>{" "}
-            These classes and subjects are only an example. Edit them to match
-            your school, or clear them and start fresh.
+            The example classes and subjects are only a starting point. Edit
+            this grade, or clear its data and start fresh.
           </p>
           <TertiaryButton icon="trash" onClick={onClear}>
-            Clear everything and start fresh
+            Clear this grade and start fresh
           </TertiaryButton>
         </div>
       )}
 
       <p className="max-w-[72ch] font-body text-body-md text-light-on-surface-variant text-pretty">
-        Tick every class that writes each subject. Tick{" "}
+        Add every class or stream in this grade, then tick each one that writes
+        a subject. Tick{" "}
         <strong className="font-semibold text-light-on-surface">
           Same time
         </strong>{" "}
-        when all the ticked classes sit one paper together, for example English
-        in every senior stream. Leave it unticked when each class has its own
-        paper, as in the junior grades.
+        when the selected classes or streams sit that paper together. This can
+        be all streams for a core subject, or just a subset that shares another
+        subject.
       </p>
 
       <div
@@ -201,7 +288,7 @@ const ClassesStep = ({
                     <div className="flex items-center gap-1">
                       <input
                         type="text"
-                        aria-label="Class name"
+                        aria-label="Class or stream name"
                         className={`${cellInput} w-34.5 font-label text-label-sm! font-semibold`}
                         value={c.name}
                         onChange={(e) => renameClass(c.id, e.target.value)}
@@ -246,7 +333,7 @@ const ClassesStep = ({
           </thead>
 
           <tbody>
-            {subjects.length === 0 ? (
+              {subjects.length === 0 ? (
               <tr>
                 <td
                   colSpan={classes.length + 5}
@@ -262,19 +349,18 @@ const ClassesStep = ({
                     ? ""
                     : "border-b border-light-outline";
                 return (
-                    <SubjectList
-                      key={s.id}
-                      s={s}
-                      classes={classes}
-                      b={b}
-                      cellInput={cellInput}
-                      updateSubject={updateSubject}
-                      toggleClass={toggleClass}
-                      removeSubject={removeSubject}
-                      Tick={Tick}
-                      Icon={Icon}
-                    />
-                
+                  <SubjectList
+                    key={s.id}
+                    s={s}
+                    classes={classes}
+                    b={b}
+                    cellInput={cellInput}
+                    updateSubject={updateSubject}
+                    toggleClass={toggleClass}
+                    removeSubject={removeSubject}
+                    Tick={Tick}
+                    Icon={Icon}
+                  />
                 );
               })
             )}
@@ -287,7 +373,7 @@ const ClassesStep = ({
           Add a subject
         </TertiaryButton>
         <TertiaryButton icon="plus" onClick={addClass}>
-          Add a class
+          Add a class or stream
         </TertiaryButton>
         <span className="rounded-full bg-light-surface-variant px-3 py-1 font-label text-label-sm text-light-on-surface-variant tabular-nums">
           {papers} {papers === 1 ? "paper" : "papers"} will be scheduled
@@ -304,7 +390,7 @@ const ClassesStep = ({
             <div className="flex flex-wrap items-center gap-3 tabular-nums">
               <Stat
                 value={classes.length}
-                label={classes.length === 1 ? "Class" : "Classes"}
+                label={classes.length === 1 ? "Class / stream" : "Streams"}
               />
               <Stat
                 value={namedSubjects}
