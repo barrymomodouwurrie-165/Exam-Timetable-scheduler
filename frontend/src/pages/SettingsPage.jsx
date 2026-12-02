@@ -14,6 +14,7 @@ import { Icon } from "../components/UiPrimitives.jsx";
 import { countExamDays } from "../utils/examSetup.js";
 import {
   createDefaultClassesForGrade,
+  createDefaultCombinationsForGrade,
   createDefaultSubjectsForGrade,
 } from "../data/defaultSchool.js";
 import {
@@ -22,6 +23,7 @@ import {
   createDefaultConfiguration,
   createTimetablePayload,
   getConfigurationProblem,
+  pruneCombinations,
   scheduleMatchesRecord,
 } from "../utils/workspaceTimetable.js";
 
@@ -68,6 +70,7 @@ const SettingsPage = ({ school, onSignOut }) => {
     selectedGradeId,
     classes,
     subjects,
+    combinations,
     schedules,
   } = configuration;
   const schoolId = school._id;
@@ -118,7 +121,30 @@ const SettingsPage = ({ school, onSignOut }) => {
   const setSelectedGradeId = (value) =>
     updateConfigurationField("selectedGradeId", value);
   const setClasses = (value) => updateConfigurationField("classes", value);
-  const setSubjects = (value) => updateConfigurationField("subjects", value);
+  // Removing a subject also removes it from any combination.
+  const setSubjects = (valueOrUpdater) =>
+    setConfiguration((current) => {
+      const nextSubjects =
+        typeof valueOrUpdater === "function"
+          ? valueOrUpdater(current.subjects)
+          : valueOrUpdater;
+      return {
+        ...current,
+        subjects: nextSubjects,
+        combinations: pruneCombinations(current.combinations, nextSubjects),
+      };
+    });
+  const setCombinations = (valueOrUpdater) =>
+    setConfiguration((current) => {
+      const nextCombinations =
+        typeof valueOrUpdater === "function"
+          ? valueOrUpdater(current.combinations)
+          : valueOrUpdater;
+      return {
+        ...current,
+        combinations: pruneCombinations(nextCombinations, current.subjects),
+      };
+    });
 
   const updateSitting = (id, field, value) =>
     setSittings((current) =>
@@ -158,11 +184,16 @@ const SettingsPage = ({ school, onSignOut }) => {
     const grade = { id, name: name.trim() };
     const defaultClasses = createDefaultClassesForGrade(grade);
     const defaultSubjects = createDefaultSubjectsForGrade(grade, defaultClasses);
+    const defaultCombinations = createDefaultCombinationsForGrade(
+      grade,
+      defaultSubjects,
+    );
     setConfiguration((current) => ({
       ...current,
       grades: [...current.grades, grade],
       classes: [...current.classes, ...defaultClasses],
       subjects: [...current.subjects, ...defaultSubjects],
+      combinations: [...current.combinations, ...defaultCombinations],
       selectedGradeId: id,
     }));
     setIsExample(false);
@@ -181,6 +212,9 @@ const SettingsPage = ({ school, onSignOut }) => {
           ? [{ ...subject, cls: [], tog: false }]
           : [];
       }),
+      combinations: current.combinations.filter(
+        (combination) => combination.gradeId !== selectedGradeId,
+      ),
       schedules: current.schedules.filter(
         (schedule) => schedule.gradeId !== selectedGradeId,
       ),
@@ -406,6 +440,13 @@ const SettingsPage = ({ school, onSignOut }) => {
     () => subjects.filter((subject) => subject.gradeId === selectedGradeId),
     [subjects, selectedGradeId],
   );
+  const gradeCombinations = useMemo(
+    () =>
+      combinations.filter(
+        (combination) => combination.gradeId === selectedGradeId,
+      ),
+    [combinations, selectedGradeId],
+  );
   const examDays = useMemo(
     () => countExamDays(startDate, endDate, noExamWeekdays, daysOff),
     [startDate, endDate, noExamWeekdays, daysOff],
@@ -575,6 +616,8 @@ const SettingsPage = ({ school, onSignOut }) => {
                 setClasses={setClasses}
                 subjects={gradeSubjects}
                 setSubjects={setSubjects}
+                combinations={gradeCombinations}
+                setCombinations={setCombinations}
                 isExample={isExample}
                 grades={grades}
                 selectedGradeId={selectedGradeId}
@@ -591,6 +634,7 @@ const SettingsPage = ({ school, onSignOut }) => {
               active={step === 2}
               classes={gradeClasses}
               subjects={gradeSubjects}
+              combinations={gradeCombinations}
               grades={grades}
               selectedGradeId={selectedGradeId}
               setSelectedGradeId={setSelectedGradeId}

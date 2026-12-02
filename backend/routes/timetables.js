@@ -11,6 +11,7 @@ const writableFields = [
   "grades",
   "classes",
   "subjects",
+  "combinations",
   "schedules",
 ];
 

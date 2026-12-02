@@ -116,15 +116,11 @@ const GRADE_12_PAPERS = [
   { name: "Metal Work", classes: [GRADE_12_CLASSES.technical] },
   {
     name: "Geography",
-    classes: [GRADE_12_CLASSES.agric, GRADE_12_CLASSES.science],
-  },
-  {
-    name: "Geography AND Visual Arts",
-    classes: [GRADE_12_CLASSES.art1],
+    classes: [GRADE_12_CLASSES.agric, GRADE_12_CLASSES.science, GRADE_12_CLASSES.art1],
   },
   {
     name: "Visual Arts",
-    classes: [GRADE_12_CLASSES.art2, GRADE_12_CLASSES.art3],
+    classes: [GRADE_12_CLASSES.art1, GRADE_12_CLASSES.art2, GRADE_12_CLASSES.art3],
   },
   { name: "Marketing", classes: [GRADE_12_CLASSES.business] },
   { name: "Auto Mechanic", classes: [GRADE_12_CLASSES.technical] },
@@ -134,7 +130,16 @@ const GRADE_12_PAPERS = [
     classes: [GRADE_12_CLASSES.agric, GRADE_12_CLASSES.science],
   },
   {
-    name: "Islamic Studies AND Christian Studies",
+    name: "Islamic Studies",
+    classes: [
+      GRADE_12_CLASSES.art1,
+      GRADE_12_CLASSES.art2,
+      GRADE_12_CLASSES.art3,
+      GRADE_12_CLASSES.technical,
+    ],
+  },
+  {
+    name: "Christian Studies",
     classes: [
       GRADE_12_CLASSES.art1,
       GRADE_12_CLASSES.art2,
@@ -154,13 +159,15 @@ const GRADE_12_PAPERS = [
     heavy: true,
   },
   {
-    name: "History AND Creative Design (Paper 3)",
+    name: "History",
     classes: [GRADE_12_CLASSES.art1, GRADE_12_CLASSES.art2, GRADE_12_CLASSES.art3],
   },
   {
-    name: "Cost Accounting AND Insurance",
-    classes: [GRADE_12_CLASSES.business],
+    name: "Creative Design (Paper 3)",
+    classes: [GRADE_12_CLASSES.art1, GRADE_12_CLASSES.art2, GRADE_12_CLASSES.art3],
   },
+  { name: "Cost Accounting", classes: [GRADE_12_CLASSES.business] },
+  { name: "Insurance", classes: [GRADE_12_CLASSES.business] },
   { name: "Applied Electricity", classes: [GRADE_12_CLASSES.technical] },
 ];
 
@@ -239,6 +246,23 @@ export function createDefaultSubjectsForGrade(grade, schoolClasses = []) {
   return [];
 }
 
+// Islamic and Christian studies are normally written together as one unit.
+export function createDefaultCombinationsForGrade(grade, subjects) {
+  const gradeId = String(grade.id);
+  const gradeSubjects = subjects.filter((subject) => subject.gradeId === gradeId);
+  const islamic = gradeSubjects.filter((subject) => /islamic/i.test(subject.name));
+  const christian = gradeSubjects.filter((subject) => /christian/i.test(subject.name));
+  if (islamic.length !== 1 || christian.length !== 1) return [];
+
+  return [
+    {
+      id: `${gradeId}-combination-religious-studies`,
+      gradeId,
+      subjectIds: [islamic[0].id, christian[0].id],
+    },
+  ];
+}
+
 export const DEFAULT_SUBJECTS = [
   ...DEFAULT_GRADES.filter(({ id }) => ["g7", "g8", "g9"].includes(id)).flatMap(
     (grade) => createDefaultSubjectsForGrade(grade, DEFAULT_CLASSES),
@@ -247,3 +271,7 @@ export const DEFAULT_SUBJECTS = [
     (grade) => createDefaultSubjectsForGrade(grade, DEFAULT_CLASSES),
   ),
 ];
+
+export const DEFAULT_COMBINATIONS = DEFAULT_GRADES.flatMap((grade) =>
+  createDefaultCombinationsForGrade(grade, DEFAULT_SUBJECTS),
+);

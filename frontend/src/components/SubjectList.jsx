@@ -6,6 +6,7 @@ const SubjectList = ({
   updateSubject,
   toggleClass,
   removeSubject,
+  combinedWith,
   Tick,
   Icon,
 }) => {
@@ -32,6 +33,11 @@ const SubjectList = ({
             }`}
           >
             {s.category === "core" ? "Core - compulsory" : "General - elective"}
+          </span>
+        )}
+        {combinedWith && (
+          <span className="mt-1 ml-1 inline-flex rounded-full bg-light-warning-container px-2 py-0.5 font-label text-label-xs text-light-warning">
+            Same slot as {combinedWith}
           </span>
         )}
       </th>

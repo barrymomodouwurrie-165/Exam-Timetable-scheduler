@@ -1,7 +1,9 @@
 import {
   createDefaultClassesForGrade,
+  createDefaultCombinationsForGrade,
   createDefaultSubjectsForGrade,
   DEFAULT_CLASSES,
+  DEFAULT_COMBINATIONS,
   DEFAULT_GRADES,
   DEFAULT_SUBJECTS,
   getGradeBand,
@@ -10,7 +12,76 @@ import {
 // 2: grade-specific junior and senior subject catalogs.
 // 3: the "Early" flag moved from `core` to `early`, and junior compulsory
 //    subjects are scheduled early like the senior core papers.
-export const CURRICULUM_VERSION = 3;
+// 4: subjects named "X AND Y" are split into separate subjects, and
+//    Islamic and Christian studies are combined into one paper by default.
+export const CURRICULUM_VERSION = 4;
+
+const COMBINED_NAME_SEPARATOR = /\s+AND\s+/;
+
+// Drops combinations whose subjects are gone or belong to another grade, keeps
+// each subject in at most one combination, and removes any left with fewer
+// than two subjects.
+export function pruneCombinations(combinations, subjects) {
+  const gradeBySubjectId = new Map(
+    subjects.map((subject) => [subject.id, subject.gradeId]),
+  );
+  const used = new Set();
+  return combinations.flatMap((combination) => {
+    const subjectIds = [...new Set(combination.subjectIds)].filter(
+      (id) =>
+        gradeBySubjectId.get(id) === combination.gradeId && !used.has(id),
+    );
+    if (subjectIds.length < 2) return [];
+    subjectIds.forEach((id) => used.add(id));
+    return [{ ...combination, subjectIds }];
+  });
+}
+
+// "Geography AND Visual Arts" becomes Geography and Visual Arts. A part that
+// already exists as its own subject in the grade gains the streams instead.
+function splitCombinedSubjects(subjects) {
+  const nameKey = (gradeId, name) => `${gradeId}|${name.trim().toLowerCase()}`;
+  const idByName = new Map(
+    subjects
+      .filter((subject) => !COMBINED_NAME_SEPARATOR.test(subject.name))
+      .map((subject) => [nameKey(subject.gradeId, subject.name), subject.id]),
+  );
+  const mergedInto = new Map();
+
+  const split = subjects.flatMap((subject) => {
+    const parts = subject.name
+      .split(COMBINED_NAME_SEPARATOR)
+      .map((part) => part.trim())
+      .filter(Boolean);
+    if (parts.length < 2) return [subject];
+
+    return parts.flatMap((part, index) => {
+      const key = nameKey(subject.gradeId, part);
+      const existingId = idByName.get(key);
+      if (existingId) {
+        const merged = mergedInto.get(existingId) || { cls: [], tog: false };
+        merged.cls.push(...subject.cls);
+        merged.tog ||= subject.tog;
+        mergedInto.set(existingId, merged);
+        return [];
+      }
+      const id = `${subject.id}-${index + 1}`;
+      idByName.set(key, id);
+      return [{ ...subject, id, name: part, cls: [...subject.cls] }];
+    });
+  });
+
+  return split.map((subject) => {
+    const merged = mergedInto.get(subject.id);
+    return merged
+      ? {
+          ...subject,
+          cls: [...new Set([...subject.cls, ...merged.cls])],
+          tog: subject.tog || merged.tog,
+        }
+      : subject;
+  });
+}
 const LEGACY_JUNIOR_SUBJECTS = [
   { name: "Civic Education", core: true, heavy: false },
   { name: "Mathematics", core: true, heavy: true },
@@ -67,7 +138,7 @@ export function createDefaultConfiguration() {
   return {
     curriculumVersion: CURRICULUM_VERSION,
     startDate: "2026-11-30",
-    endDate: "2026-12-14",
+    endDate: "2026-12-17",
     noExamWeekdays: [6, 0],
     daysOff: ["2026-12-03", "2026-12-04"],
     sittings: [
@@ -83,6 +154,10 @@ export function createDefaultConfiguration() {
     subjects: DEFAULT_SUBJECTS.map((subject) => ({
       ...subject,
       cls: [...subject.cls],
+    })),
+    combinations: DEFAULT_COMBINATIONS.map((combination) => ({
+      ...combination,
+      subjectIds: [...combination.subjectIds],
     })),
     schedules: [],
   };
@@ -159,6 +234,11 @@ export function createTimetablePayload(configuration) {
       tog: subject.tog,
       early: subject.early,
       heavy: subject.heavy,
+    })),
+    combinations: configuration.combinations.map((combination) => ({
+      id: String(combination.id),
+      gradeId: String(combination.gradeId),
+      subjectIds: combination.subjectIds.map(String),
     })),
     schedules: configuration.schedules.map((schedule) => ({
       gradeId: String(schedule.gradeId),
@@ -310,6 +390,31 @@ export function configurationFromTimetable(record) {
     );
   }
 
+  let combinations = Array.isArray(record.combinations)
+    ? record.combinations.map((combination) => ({
+        id: String(combination.id),
+        gradeId: String(combination.gradeId),
+        subjectIds: (combination.subjectIds || []).map(String),
+      }))
+    : [];
+
+  if (curriculumVersion < 4) {
+    subjects = splitCombinedSubjects(subjects);
+    const combinedIds = new Set(
+      combinations.flatMap((combination) => combination.subjectIds),
+    );
+    for (const grade of grades) {
+      const religiousStudies = createDefaultCombinationsForGrade(
+        grade,
+        subjects,
+      ).filter((combination) =>
+        combination.subjectIds.every((id) => !combinedIds.has(id)),
+      );
+      combinations = combinations.concat(religiousStudies);
+    }
+  }
+  combinations = pruneCombinations(combinations, subjects);
+
   return {
     curriculumVersion: CURRICULUM_VERSION,
     startDate: settings.startDate ?? defaults.startDate,
@@ -332,6 +437,7 @@ export function configurationFromTimetable(record) {
       : grades[0]?.id || "",
     classes,
     subjects,
+    combinations,
     schedules: Array.isArray(record.schedules)
       ? record.schedules.map((schedule) => ({
           gradeId: String(schedule.gradeId),

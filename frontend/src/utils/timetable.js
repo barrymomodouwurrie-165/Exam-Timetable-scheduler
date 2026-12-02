@@ -37,30 +37,104 @@ export function getExamDates(startDate, endDate, noExamWeekdays, daysOff) {
   return dates;
 }
 
-export function createExamPapers(subjects, classes) {
+// Splits the streams taking a set of subjects into groups that sit one
+// paper together: "Same time" subjects join all their streams, and a stream
+// taking several subjects of a combination joins them into one paper.
+function groupStreams(members) {
+  const parent = new Map();
+  const find = (id) => {
+    while (parent.get(id) !== id) id = parent.get(id);
+    return id;
+  };
+  for (const member of members) {
+    for (const classId of member.cls) {
+      if (!parent.has(classId)) parent.set(classId, classId);
+    }
+  }
+  for (const member of members) {
+    if (!member.tog) continue;
+    const [first, ...rest] = member.cls;
+    for (const classId of rest) parent.set(find(classId), find(first));
+  }
+
+  const groups = new Map();
+  for (const classId of parent.keys()) {
+    const root = find(classId);
+    if (!groups.has(root)) groups.set(root, []);
+    groups.get(root).push(classId);
+  }
+  return [...groups.values()];
+}
+
+export function createExamPapers(subjects, classes, combinations = []) {
   const classIds = new Set(classes.map(({ id }) => id));
-
-  return subjects.flatMap((subject) => {
-    if (!subject.name.trim()) return [];
-
-    const assignedClassIds = [
-      ...new Set(subject.cls.filter((id) => classIds.has(id))),
-    ];
-    if (!assignedClassIds.length) return [];
-
-    const classGroups = subject.tog
-      ? [assignedClassIds]
-      : assignedClassIds.map((id) => [id]);
-
-    return classGroups.map((group) => ({
-      id: `${subject.id}:${group.join(",")}`,
-      subjectId: subject.id,
+  const schedulable = subjects
+    .filter((subject) => subject.name.trim())
+    .map((subject) => ({
+      ...subject,
       name: subject.name.trim(),
-      classIds: group,
-      early: subject.early,
-      heavy: subject.heavy,
-    }));
+      cls: [...new Set(subject.cls.filter((id) => classIds.has(id)))],
+    }))
+    .filter((subject) => subject.cls.length);
+  const subjectById = new Map(schedulable.map((subject) => [subject.id, subject]));
+
+  const combinationBySubjectId = new Map();
+  for (const combination of combinations) {
+    const members = combination.subjectIds
+      .map((id) => subjectById.get(id))
+      .filter((subject) => subject && !combinationBySubjectId.has(subject.id));
+    if (members.length < 2) continue;
+    for (const member of members) {
+      combinationBySubjectId.set(member.id, { id: combination.id, members });
+    }
+  }
+
+  const emitted = new Set();
+  return schedulable.flatMap((subject) => {
+    const combination = combinationBySubjectId.get(subject.id);
+    if (!combination) {
+      const groups = subject.tog ? [subject.cls] : subject.cls.map((id) => [id]);
+      return groups.map((group) => ({
+        id: `${subject.id}:${group.join(",")}`,
+        subjectId: subject.id,
+        subjectIds: [subject.id],
+        name: subject.name,
+        classIds: group,
+        early: subject.early,
+        heavy: subject.heavy,
+      }));
+    }
+
+    if (emitted.has(combination.id)) return [];
+    emitted.add(combination.id);
+    return groupStreams(combination.members).map((group) => {
+      const members = combination.members.filter((member) =>
+        member.cls.some((classId) => group.includes(classId)),
+      );
+      return {
+        id: `combination:${combination.id}:${group.join(",")}`,
+        subjectIds: members.map((member) => member.id),
+        name: members.map((member) => member.name).join(" / "),
+        // Each stream only sees the combined subjects it actually takes.
+        labelByClass: Object.fromEntries(
+          group.map((classId) => [
+            classId,
+            members
+              .filter((member) => member.cls.includes(classId))
+              .map((member) => member.name)
+              .join(" / "),
+          ]),
+        ),
+        classIds: group,
+        early: members.some((member) => member.early),
+        heavy: members.some((member) => member.heavy),
+      };
+    });
   });
+}
+
+export function paperLabelForClass(paper, classId) {
+  return paper.labelByClass?.[classId] ?? paper.name;
 }
 
 export function generateTimetable({

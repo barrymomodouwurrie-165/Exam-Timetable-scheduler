@@ -8,6 +8,7 @@ import {
   createDefaultConfiguration,
   createTimetablePayload,
   getConfigurationProblem,
+  pruneCombinations,
   scheduleMatchesRecord,
 } from "./workspaceTimetable.js";
 import {
@@ -18,6 +19,7 @@ import {
   createExamPapers,
   generateTimetable,
   getExamDates,
+  paperLabelForClass,
 } from "./timetable.js";
 
 test("configuration payload normalizes IDs and numeric settings", () => {
@@ -560,4 +562,139 @@ test("the Early flag migrates from core and covers junior compulsory subjects", 
       (item) => item.early,
     ),
   );
+});
+
+test("senior subjects joined with AND are separate subjects", () => {
+  const g12 = DEFAULT_SUBJECTS.filter((subject) => subject.gradeId === "g12");
+  assert.ok(g12.every((subject) => !/\sAND\s/.test(subject.name)));
+
+  const classesOf = (name) => g12.find((subject) => subject.name === name).cls;
+  assert.ok(classesOf("Geography").includes("class-g12-art1"));
+  assert.ok(classesOf("Visual Arts").includes("class-g12-art1"));
+  for (const name of [
+    "Islamic Studies",
+    "Christian Studies",
+    "History",
+    "Creative Design (Paper 3)",
+    "Cost Accounting",
+    "Insurance",
+  ]) {
+    assert.ok(classesOf(name).length > 0, name);
+  }
+});
+
+test("combined subjects become one paper per stream group", () => {
+  const classes = ["a", "b", "c"].map((id) => ({ id, gradeId: "g", name: id }));
+  const subject = (id, cls, tog) => ({
+    id,
+    gradeId: "g",
+    name: id,
+    cls,
+    tog,
+    early: false,
+    heavy: id === "geo",
+  });
+  const subjects = [subject("geo", ["a", "b"], true), subject("art", ["b", "c"], true)];
+  const combination = { id: "geo-art", gradeId: "g", subjectIds: ["geo", "art"] };
+
+  const [paper, ...rest] = createExamPapers(subjects, classes, [combination]);
+  assert.equal(rest.length, 0);
+  assert.deepEqual(paper.classIds.sort(), ["a", "b", "c"]);
+  assert.equal(paper.heavy, true);
+  assert.equal(paperLabelForClass(paper, "a"), "geo");
+  assert.equal(paperLabelForClass(paper, "b"), "geo / art");
+  assert.equal(paperLabelForClass(paper, "c"), "art");
+
+  // Without "Same time", each stream still sits its combined subjects together.
+  const separate = createExamPapers(
+    [subject("geo", ["a", "b"], false), subject("art", ["b", "c"], false)],
+    classes,
+    [combination],
+  );
+  assert.deepEqual(separate.map((item) => item.classIds), [["a"], ["b"], ["c"]]);
+
+  // A combination with one schedulable subject left is just that subject.
+  const single = createExamPapers(
+    [subject("geo", ["a"], false), { ...subject("art", [], false) }],
+    classes,
+    [combination],
+  );
+  assert.deepEqual(single.map((item) => item.id), ["geo:a"]);
+});
+
+test("removed subjects drop out of combinations", () => {
+  const subjects = [
+    { id: "isl", gradeId: "g12" },
+    { id: "chr", gradeId: "g12" },
+    { id: "geo", gradeId: "g12" },
+  ];
+  const combinations = [
+    { id: "religious", gradeId: "g12", subjectIds: ["isl", "chr"] },
+    { id: "other", gradeId: "g12", subjectIds: ["geo", "isl"] },
+  ];
+  assert.deepEqual(pruneCombinations(combinations, subjects), [combinations[0]]);
+  assert.deepEqual(
+    pruneCombinations(combinations, subjects.filter(({ id }) => id !== "chr")),
+    [{ id: "other", gradeId: "g12", subjectIds: ["geo", "isl"] }],
+  );
+});
+
+test("saved AND subjects are split once and religious studies combined", () => {
+  const streams = ["agric", "art1", "art2"];
+  const subject = (id, name, cls, tog = cls.length > 1) => ({
+    id,
+    gradeId: "g12",
+    name,
+    cls: cls.map((stream) => `class-g12-${stream}`),
+    tog,
+    early: false,
+    heavy: false,
+  });
+  const record = {
+    curriculumVersion: 3,
+    grades: [{ id: "g12", name: "Grade 12" }],
+    classes: streams.map((stream) => ({
+      id: `class-g12-${stream}`,
+      gradeId: "g12",
+      name: stream,
+    })),
+    subjects: [
+      subject("geo", "Geography", ["agric"]),
+      subject("geo-va", "Geography AND Visual Arts", ["art1"]),
+      subject("va", "Visual Arts", ["art2"]),
+      subject("rel", "Islamic Studies AND Christian Studies", ["art1", "art2"]),
+      subject("hist", "History AND Creative Design (Paper 3)", ["art1", "art2"]),
+    ],
+    settings: {},
+  };
+
+  const migrated = configurationFromTimetable(record);
+  const byName = Object.fromEntries(
+    migrated.subjects.map((item) => [item.name, item]),
+  );
+  assert.deepEqual(Object.keys(byName).sort(), [
+    "Christian Studies",
+    "Creative Design (Paper 3)",
+    "Geography",
+    "History",
+    "Islamic Studies",
+    "Visual Arts",
+  ]);
+  assert.equal(byName.Geography.id, "geo");
+  assert.deepEqual(byName.Geography.cls, ["class-g12-agric", "class-g12-art1"]);
+  assert.deepEqual(byName["Visual Arts"].cls, ["class-g12-art2", "class-g12-art1"]);
+  assert.deepEqual(byName.History.cls, ["class-g12-art1", "class-g12-art2"]);
+  assert.deepEqual(migrated.combinations, [
+    {
+      id: "g12-combination-religious-studies",
+      gradeId: "g12",
+      subjectIds: [byName["Islamic Studies"].id, byName["Christian Studies"].id],
+    },
+  ]);
+
+  // Saved again at version 4, the user's choices are kept as they are.
+  const saved = createTimetablePayload(migrated);
+  const separated = configurationFromTimetable({ ...saved, combinations: [] });
+  assert.deepEqual(separated.combinations, []);
+  assert.deepEqual(separated.subjects, migrated.subjects);
 });

@@ -100,6 +100,16 @@ const assignmentSchema = new Schema(
   { _id: false, id: false },
 );
 
+// Subjects a stream writes together in one exam slot.
+const combinationSchema = new Schema(
+  {
+    id: { type: String, required: true, trim: true },
+    gradeId: { type: String, required: true, trim: true },
+    subjectIds: { type: [String], default: [] },
+  },
+  { _id: false, id: false },
+);
+
 const scheduleSchema = new Schema(
   {
     gradeId: { type: String, required: true, trim: true },
@@ -151,6 +161,14 @@ const timetableSchema = new Schema(
       validate: {
         validator: hasUniqueIds,
         message: "Subject IDs must be unique.",
+      },
+    },
+    combinations: {
+      type: [combinationSchema],
+      default: [],
+      validate: {
+        validator: hasUniqueIds,
+        message: "Combination IDs must be unique.",
       },
     },
     schedules: {
@@ -218,6 +236,34 @@ timetableSchema.pre("validate", function validateGradeReferences() {
         "subjects",
         `Core subject "${subject.id}" must be assigned to every class in its grade.`,
       );
+    }
+  }
+
+  const gradeBySubjectId = new Map(
+    this.subjects.map((subject) => [subject.id, subject.gradeId]),
+  );
+  const combinedSubjectIds = new Set();
+  for (const combination of this.combinations) {
+    const subjectIds = new Set(combination.subjectIds);
+    if (subjectIds.size < 2) {
+      this.invalidate(
+        "combinations",
+        `Combination "${combination.id}" needs at least two subjects.`,
+      );
+    }
+    for (const subjectId of subjectIds) {
+      if (gradeBySubjectId.get(subjectId) !== combination.gradeId) {
+        this.invalidate(
+          "combinations",
+          `Combination "${combination.id}" references a subject outside its grade.`,
+        );
+      } else if (combinedSubjectIds.has(subjectId)) {
+        this.invalidate(
+          "combinations",
+          `Subject "${subjectId}" is in more than one combination.`,
+        );
+      }
+      combinedSubjectIds.add(subjectId);
     }
   }
 

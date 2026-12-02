@@ -3,6 +3,7 @@ import {
   createExamPapers,
   generateTimetable,
   getExamDates,
+  paperLabelForClass,
 } from "../utils/timetable.js";
 import {
   assignmentsFromMap,
@@ -57,6 +58,7 @@ function TimetableStep({
   active,
   classes,
   subjects,
+  combinations,
   grades,
   selectedGradeId,
   setSelectedGradeId,
@@ -91,8 +93,8 @@ function TimetableStep({
   );
   const seed = savedSchedule?.seed ?? 1;
   const papers = useMemo(
-    () => createExamPapers(subjects, classes),
-    [subjects, classes],
+    () => createExamPapers(subjects, classes, combinations),
+    [subjects, classes, combinations],
   );
   const dates = useMemo(
     () => getExamDates(startDate, endDate, noExamWeekdays, daysOff),
@@ -266,7 +268,7 @@ function TimetableStep({
           const paper = assignedPapers[dayIndex].find((item) =>
             item.classIds.includes(schoolClass.id),
           );
-          return paper?.name || "—";
+          return paper ? paperLabelForClass(paper, schoolClass.id) : "—";
         }),
         timeLabel,
       ]),
@@ -284,16 +286,17 @@ function TimetableStep({
     }
   };
 
-  const renderPaper = (paper, classIndex) => {
+  const renderPaper = (paper, classIndex, classId) => {
     const selected = selectedPaperId === paper.id;
     const isFixed = Boolean(activeFixedAssignments[paper.id]);
+    const label = paperLabelForClass(paper, classId);
 
     return (
       <button
         key={paper.id}
         type="button"
         aria-pressed={selected}
-        aria-label={`${paper.name}${isFixed ? ", Fixed" : ""}`}
+        aria-label={`${label}${isFixed ? ", Fixed" : ""}`}
         onClick={() =>
           setSelectedPaperId((current) =>
             current === paper.id ? null : paper.id,
@@ -314,7 +317,7 @@ function TimetableStep({
             }}
           />
           <span>
-            {paper.name}
+            {label}
             {isFixed && (
               <span className="ml-1.5 rounded-xs bg-light-warning-container px-1.5 py-0.5 font-label text-label-xs text-light-warning">
                 Fixed
@@ -514,7 +517,7 @@ function TimetableStep({
                         className="min-w-44 border-b border-light-outline px-2 py-2 align-top"
                       >
                         {paper ? (
-                          renderPaper(paper, classIndex)
+                          renderPaper(paper, classIndex, schoolClass.id)
                         ) : (
                           <span className="font-body text-body-sm text-light-on-surface-variant">
                             —

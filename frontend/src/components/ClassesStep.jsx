@@ -1,7 +1,9 @@
 import { useRef, useMemo, useState } from "react";
+import CombinationsPanel from "./CombinationsPanel.jsx";
 import SubjectList from "./SubjectList.jsx";
 import { Icon, Stat, TertiaryButton } from "./UiPrimitives.jsx";
 import { getGradeBand } from "../data/defaultSchool.js";
+import { createExamPapers } from "../utils/timetable.js";
 
 const cellInput =
   "min-h-[38px] w-full rounded-md border border-light-outline bg-light-surface px-2.5 font-body text-body-sm text-light-on-surface transition placeholder:text-light-on-surface-variant/60 hover:border-light-on-surface-variant/50 focus:outline-none focus:border-light-primary focus:ring-4 focus:ring-light-primary/15";
@@ -43,23 +45,13 @@ function FlagHead({ title, caption, dot }) {
     </th>
   );
 }
-function countPapers(subjects, classes) {
-  const valid = new Set(classes.map((c) => c.id));
-  let n = 0;
-  for (const s of subjects) {
-    if (!s.name.trim()) continue;
-    const k = s.cls.filter((id) => valid.has(id)).length;
-    if (!k) continue;
-    n += s.tog ? 1 : k;
-  }
-  return n;
-}
-
 const ClassesStep = ({
   classes,
   setClasses,
   subjects,
   setSubjects,
+  combinations,
+  setCombinations,
   isExample,
   grades,
   selectedGradeId,
@@ -74,9 +66,25 @@ const ClassesStep = ({
   const [newGradeName, setNewGradeName] = useState("");
   const [gradeError, setGradeError] = useState("");
   const papers = useMemo(
-    () => countPapers(subjects, classes),
-    [subjects, classes],
+    () => createExamPapers(subjects, classes, combinations).length,
+    [subjects, classes, combinations],
   );
+  const combinedWithById = useMemo(() => {
+    const nameById = new Map(
+      subjects.map((subject) => [subject.id, subject.name.trim()]),
+    );
+    return new Map(
+      combinations.flatMap((combination) =>
+        combination.subjectIds.map((subjectId) => [
+          subjectId,
+          combination.subjectIds
+            .filter((id) => id !== subjectId)
+            .map((id) => nameById.get(id) || "Unnamed subject")
+            .join(", "),
+        ]),
+      ),
+    );
+  }, [subjects, combinations]);
   const namedSubjects = subjects.filter((s) => s.name.trim()).length;
 
   const scrollTable = (opts) =>
@@ -394,6 +402,7 @@ const ClassesStep = ({
                     updateSubject={updateSubject}
                     toggleClass={toggleClass}
                     removeSubject={removeSubject}
+                    combinedWith={combinedWithById.get(s.id)}
                     Tick={Tick}
                     Icon={Icon}
                   />
@@ -415,6 +424,16 @@ const ClassesStep = ({
           {papers} {papers === 1 ? "paper" : "papers"} will be scheduled
         </span>
       </div>
+
+      <CombinationsPanel
+        subjects={subjects}
+        combinations={combinations}
+        setCombinations={setCombinations}
+        selectedGradeId={selectedGradeId}
+        onEdited={onEdited}
+        newId={uid}
+        selectClassName={cellInput}
+      />
 
       <div className="relative overflow-hidden rounded-lg bg-linear-to-r from-light-primary via-emerald-700 to-teal-600 p-xl text-white shadow-[0_18px_36px_-18px_rgba(14,107,87,0.7)]">
         <div
