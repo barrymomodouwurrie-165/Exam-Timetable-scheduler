@@ -205,7 +205,15 @@ const SetUpStep = ({
                 max="99"
                 className={`${inputBase} w-25!`}
                 value={maxParallel}
-                onChange={(e) => setMaxParallel(e.target.value)}
+                step="1"
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setMaxParallel(
+                    value === ""
+                      ? ""
+                      : String(Math.min(99, Math.max(0, Math.trunc(Number(value) || 0)))),
+                  );
+                }}
               />
             </Field>
 

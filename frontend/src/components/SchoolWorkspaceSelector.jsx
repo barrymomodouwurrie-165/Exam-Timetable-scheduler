@@ -174,7 +174,7 @@ function SchoolWorkspaceSelector({ onSelect }) {
           </Field>
           <button
             type="button"
-            className="inline-flex min-h-[42px] items-center justify-center rounded-md border border-light-primary/40 bg-light-primary-container/50 px-3 font-label text-label-sm text-light-primary transition hover:border-light-primary hover:bg-light-primary-container focus:outline-none focus-visible:ring-4 focus-visible:ring-light-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-10.5 items-center justify-center rounded-md border border-light-primary/40 bg-light-primary-container/50 px-3 font-label text-label-sm text-light-primary transition hover:border-light-primary hover:bg-light-primary-container focus:outline-none focus-visible:ring-4 focus-visible:ring-light-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
             onClick={() => {
               setCreateError("");
               setIsCreateOpen((open) => !open);
@@ -251,11 +251,12 @@ function SchoolWorkspaceSelector({ onSelect }) {
           </Field>
           <button
             type="submit"
-            className="inline-flex min-h-[42px] items-center justify-center rounded-md bg-light-primary px-4 font-label text-label-sm text-white transition hover:bg-light-primary/90 focus:outline-none focus-visible:ring-4 focus-visible:ring-light-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-10.5 items-center justify-center rounded-md bg-light-primary px-4 font-label text-label-sm text-white transition hover:bg-light-primary/90 focus:outline-none focus-visible:ring-4 focus-visible:ring-light-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
             disabled={
               isLoading || isCreating || isSelecting || !newSchoolName.trim()
             }
           >
+            
             {isCreating ? "Creating..." : "Create workspace"}
           </button>
         </form>

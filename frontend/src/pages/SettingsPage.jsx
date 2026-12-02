@@ -22,6 +22,7 @@ import {
   configurationFromTimetable,
   createDefaultConfiguration,
   createTimetablePayload,
+  getConfigurationProblem,
   scheduleMatchesRecord,
 } from "../utils/workspaceTimetable.js";
 
@@ -86,6 +87,10 @@ const SettingsPage = () => {
   const payloadSnapshot = useMemo(
     () => JSON.stringify(timetablePayload),
     [timetablePayload],
+  );
+  const configurationProblem = useMemo(
+    () => getConfigurationProblem(configuration),
+    [configuration],
   );
 
   const updateConfigurationField = (field, valueOrUpdater) => {
@@ -273,6 +278,11 @@ const SettingsPage = () => {
           currentWorkspaceLoad &&
           payloadSnapshot !== currentWorkspaceLoad.snapshot
         ) {
+          if (configurationProblem) {
+            throw new Error(
+              `${configurationProblem} Fix this so your changes can be saved before switching schools.`,
+            );
+          }
           const result = await persistTimetable(
             previousSchoolId,
             timetablePayload,
@@ -284,6 +294,7 @@ const SettingsPage = () => {
       setSelectedSchool(nextSchool);
     },
     [
+      configurationProblem,
       currentWorkspaceLoad,
       payloadSnapshot,
       persistTimetable,
@@ -366,6 +377,7 @@ const SettingsPage = () => {
       saveTimers.current.delete(schoolId);
     }
     if (payloadSnapshot === currentWorkspaceLoad.snapshot) return;
+    if (configurationProblem) return;
 
     const timer = setTimeout(() => {
       saveTimers.current.delete(schoolId);
@@ -374,6 +386,7 @@ const SettingsPage = () => {
 
     saveTimers.current.set(schoolId, timer);
   }, [
+    configurationProblem,
     currentWorkspaceLoad,
     payloadSnapshot,
     persistTimetable,
@@ -403,7 +416,9 @@ const SettingsPage = () => {
       : currentSaveState?.status === "error"
         ? `Could not save changes: ${currentSaveState.error}`
         : payloadSnapshot !== currentWorkspaceLoad?.snapshot
-          ? "Unsaved changes. Saving automatically…"
+          ? configurationProblem
+            ? `Changes not saved yet: ${configurationProblem}`
+            : "Unsaved changes. Saving automatically…"
           : currentWorkspaceLoad?.recordId
             ? "All timetable settings are saved."
             : "Ready. Changes will be saved automatically.";

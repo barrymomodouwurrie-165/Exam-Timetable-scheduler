@@ -167,6 +167,41 @@ export function createTimetablePayload(configuration) {
   };
 }
 
+// Mirrors the backend Timetable schema so invalid settings are explained to
+// the user instead of failing autosave with a raw validation error.
+export function getConfigurationProblem(configuration) {
+  const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
+  const timePattern = /^\d{2}:\d{2}$/;
+
+  if (!isoDatePattern.test(configuration.startDate || "")) {
+    return "Choose the first day of the exam period.";
+  }
+  if (!isoDatePattern.test(configuration.endDate || "")) {
+    return "Choose the last day of the exam period.";
+  }
+  if (
+    configuration.sittings.some(
+      (sitting) =>
+        !String(sitting.name || "").trim() ||
+        !timePattern.test(sitting.start || "") ||
+        !timePattern.test(sitting.end || ""),
+    )
+  ) {
+    return "Enter a start and end time for the exam sitting.";
+  }
+
+  const maxPerDay = Number(configuration.maxPerDay);
+  if (!Number.isInteger(maxPerDay) || maxPerDay < 1) {
+    return "The daily paper limit must be a whole number of at least 1.";
+  }
+  const maxParallel = Number(configuration.maxParallel);
+  if (!Number.isInteger(maxParallel) || maxParallel < 0) {
+    return "The simultaneous paper limit must be a whole number of 0 or more.";
+  }
+
+  return "";
+}
+
 export function configurationFromTimetable(record) {
   const defaults = createDefaultConfiguration();
   if (!record) return defaults;

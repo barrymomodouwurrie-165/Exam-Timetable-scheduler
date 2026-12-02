@@ -7,6 +7,7 @@ import {
   CURRICULUM_VERSION,
   createDefaultConfiguration,
   createTimetablePayload,
+  getConfigurationProblem,
   scheduleMatchesRecord,
 } from "./workspaceTimetable.js";
 import {
@@ -406,4 +407,27 @@ test("saved grade schedules regenerate with their seed and fixed moves", () => {
     assignmentsFromMap(regenerated.assignments),
     restoredSchedule.assignments,
   );
+});
+
+test("settings the API would reject are reported instead of saved", () => {
+  const valid = createDefaultConfiguration();
+  assert.equal(getConfigurationProblem(valid), "");
+
+  const invalidCases = [
+    { startDate: "" },
+    { endDate: "" },
+    { sittings: [{ ...valid.sittings[0], start: "" }] },
+    { maxParallel: "-1" },
+    { maxParallel: "1.5" },
+    { maxPerDay: 0 },
+  ];
+  for (const change of invalidCases) {
+    assert.notEqual(
+      getConfigurationProblem({ ...valid, ...change }),
+      "",
+      JSON.stringify(change),
+    );
+  }
+
+  assert.equal(getConfigurationProblem({ ...valid, maxParallel: "" }), "");
 });
