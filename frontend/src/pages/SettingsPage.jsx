@@ -7,7 +7,6 @@ import {
 } from "react";
 import { createSchoolScopedApi } from "../api/client.js";
 import ClassesStep from "../components/ClassesStep";
-import SchoolWorkspaceSelector from "../components/SchoolWorkspaceSelector.jsx";
 import SetUpStep from "../components/SetUpStep";
 import TimetableStep from "../components/TimetableStep.jsx";
 import WizardNavigation from "../components/WizardNavigation.jsx";
@@ -37,12 +36,13 @@ function getNextGradeNumber(grades) {
   );
 }
 
-const SettingsPage = () => {
+const SettingsPage = ({ school, onSignOut }) => {
   const [step, setStep] = useState(0);
   const [configuration, setConfiguration] = useState(
     createDefaultConfiguration,
   );
-  const [selectedSchool, setSelectedSchool] = useState(null);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
   const [dayOffInput, setDayOffInput] = useState("");
   const [isExample, setIsExample] = useState(true);
   const [workspaceLoad, setWorkspaceLoad] = useState(null);
@@ -70,7 +70,7 @@ const SettingsPage = () => {
     subjects,
     schedules,
   } = configuration;
-  const schoolId = selectedSchool?._id || null;
+  const schoolId = school._id;
   const currentWorkspaceLoad =
     workspaceLoad?.schoolId === schoolId ? workspaceLoad : null;
   const workspaceLoadError =
@@ -263,46 +263,47 @@ const SettingsPage = () => {
     [],
   );
 
-  const handleSchoolSelect = useCallback(
-    async (nextSchool) => {
-      const previousSchoolId = selectedSchool?._id;
-      if (previousSchoolId && previousSchoolId !== nextSchool?._id) {
-        const pendingTimer = saveTimers.current.get(previousSchoolId);
-        if (pendingTimer) {
-          clearTimeout(pendingTimer);
-          saveTimers.current.delete(previousSchoolId);
-        }
-
-        if (
-          workspaceReady &&
-          currentWorkspaceLoad &&
-          payloadSnapshot !== currentWorkspaceLoad.snapshot
-        ) {
-          if (configurationProblem) {
-            throw new Error(
-              `${configurationProblem} Fix this so your changes can be saved before switching schools.`,
-            );
-          }
-          const result = await persistTimetable(
-            previousSchoolId,
-            timetablePayload,
-            payloadSnapshot,
-          );
-          if (!result.ok) throw result.error;
-        }
+  const handleSignOut = async () => {
+    setSignOutError("");
+    if (
+      workspaceReady &&
+      currentWorkspaceLoad &&
+      payloadSnapshot !== currentWorkspaceLoad.snapshot
+    ) {
+      if (configurationProblem) {
+        setSignOutError(
+          `${configurationProblem} Fix this so your changes can be saved before signing out.`,
+        );
+        return;
       }
-      setSelectedSchool(nextSchool);
-    },
-    [
-      configurationProblem,
-      currentWorkspaceLoad,
-      payloadSnapshot,
-      persistTimetable,
-      selectedSchool,
-      timetablePayload,
-      workspaceReady,
-    ],
-  );
+      const pendingTimer = saveTimers.current.get(schoolId);
+      if (pendingTimer) {
+        clearTimeout(pendingTimer);
+        saveTimers.current.delete(schoolId);
+      }
+      setIsSigningOut(true);
+      const result = await persistTimetable(
+        schoolId,
+        timetablePayload,
+        payloadSnapshot,
+      );
+      if (!result.ok) {
+        setSignOutError(
+          `Your changes could not be saved, so you are still signed in: ${result.error.message}`,
+        );
+        setIsSigningOut(false);
+        return;
+      }
+    }
+
+    setIsSigningOut(true);
+    try {
+      await onSignOut();
+    } catch (error) {
+      setSignOutError(`Could not sign out: ${error.message}`);
+      setIsSigningOut(false);
+    }
+  };
 
   useEffect(() => {
     if (!schoolId) return undefined;
@@ -451,18 +452,40 @@ const SettingsPage = () => {
           </div>
         </header>
 
-        <SchoolWorkspaceSelector onSelect={handleSchoolSelect} />
+        <section className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-light-outline bg-light-surface px-4 py-3 shadow-[0_1px_2px_rgba(19,33,43,0.04),0_8px_24px_-12px_rgba(19,33,43,0.12)]">
+          <div className="min-w-0">
+            <h2 className="font-headline text-headline-md text-light-on-surface">
+              {school.name}
+            </h2>
+            <p className="font-body text-body-sm text-light-on-surface-variant">
+              Signed in as {school.email}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            disabled={isSigningOut}
+            className="inline-flex min-h-10 items-center justify-center rounded-md border border-light-outline px-4 font-label text-label-sm text-light-on-surface transition hover:bg-light-surface-variant focus:outline-none focus-visible:ring-4 focus-visible:ring-light-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isSigningOut ? "Signing out…" : "Sign out"}
+          </button>
+          {signOutError && (
+            <p className="w-full font-body text-body-sm text-light-error" role="alert">
+              {signOutError}
+            </p>
+          )}
+        </section>
 
-        {selectedSchool && !workspaceReady && !workspaceLoadError && (
+        {!workspaceReady && !workspaceLoadError && (
           <p
             className="mb-5 rounded-md border border-light-outline bg-light-surface px-4 py-3 font-body text-body-sm text-light-on-surface-variant"
             role="status"
           >
-            Loading saved timetable settings for {selectedSchool.name}…
+            Loading saved timetable settings for {school.name}…
           </p>
         )}
 
-        {selectedSchool && workspaceLoadError && (
+        {workspaceLoadError && (
           <div
             className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-md border border-light-error/20 bg-light-error-container px-4 py-3"
             role="alert"
@@ -480,7 +503,7 @@ const SettingsPage = () => {
           </div>
         )}
 
-        {selectedSchool && workspaceReady && (
+        {workspaceReady && (
           <div
             className={`mb-5 flex flex-wrap items-center justify-between gap-3 rounded-md border px-4 py-3 ${
               currentSaveState?.status === "error"
@@ -572,7 +595,7 @@ const SettingsPage = () => {
               selectedGradeId={selectedGradeId}
               setSelectedGradeId={setSelectedGradeId}
               gradeName={selectedGrade?.name || "Selected grade"}
-              schoolName={selectedSchool.name}
+              schoolName={school.name}
               startDate={startDate}
               endDate={endDate}
               noExamWeekdays={noExamWeekdays}

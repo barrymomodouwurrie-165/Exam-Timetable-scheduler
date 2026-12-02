@@ -2,12 +2,46 @@ const API_BASE_URL = (
   import.meta.env?.VITE_API_URL || "http://localhost:3000/api"
 ).replace(/\/+$/, "");
 
-async function request(path, { method = "GET", body } = {}) {
+let unauthorizedHandler = null;
+
+// Called when a signed-in request is rejected because the session ended.
+export function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = handler;
+}
+
+let refreshInFlight = null;
+
+// Access tokens are short-lived. Swap the refresh cookie for a new pair,
+// sharing one request when several calls expire at the same moment.
+function refreshAccessToken() {
+  refreshInFlight ??= fetch(`${API_BASE_URL}/auth/refresh`, {
+    method: "POST",
+    credentials: "include",
+  })
+    .then((response) => response.ok)
+    .catch(() => false)
+    .finally(() => {
+      refreshInFlight = null;
+    });
+  return refreshInFlight;
+}
+
+async function request(
+  path,
+  {
+    method = "GET",
+    body,
+    reportUnauthorized = true,
+    refreshOnUnauthorized = true,
+  } = {},
+) {
   let response;
 
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       method,
+      // Sends the httpOnly sign-in cookie set by the API.
+      credentials: "include",
       headers: body === undefined ? undefined : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
@@ -30,8 +64,28 @@ async function request(path, { method = "GET", body } = {}) {
     throw new Error("The API returned an unexpected non-JSON response.");
   }
 
+  if (
+    response.status === 401 &&
+    refreshOnUnauthorized &&
+    (await refreshAccessToken())
+  ) {
+    return request(path, {
+      method,
+      body,
+      reportUnauthorized,
+      refreshOnUnauthorized: false,
+    });
+  }
+
   if (!response.ok) {
-    throw new Error(payload?.error || `API request failed (${response.status}).`);
+    if (response.status === 401 && reportUnauthorized) {
+      unauthorizedHandler?.();
+    }
+    const error = new Error(
+      payload?.error || `API request failed (${response.status}).`,
+    );
+    error.status = response.status;
+    throw error;
   }
 
   return payload;
@@ -63,24 +117,46 @@ function requireTimetableId(timetableId) {
   return encodeURIComponent(timetableId);
 }
 
-export async function listSchools() {
-  const schools = await request("/schools");
-  if (!Array.isArray(schools)) {
-    throw new Error("The API returned an invalid school list.");
-  }
-  return schools.map(requireSchool);
-}
-
-export async function createSchool(name) {
-  if (typeof name !== "string" || !name.trim()) {
-    throw new TypeError("A school name is required.");
-  }
+export async function registerSchool({ name, email, password, confirmPassword }) {
   return requireSchool(
-    await request("/schools", {
+    await request("/auth/register", {
       method: "POST",
-      body: { name: name.trim() },
+      body: { name: name.trim(), email: email.trim(), password, confirmPassword },
+      reportUnauthorized: false,
+      refreshOnUnauthorized: false,
     }),
   );
+}
+
+export async function signIn({ email, password }) {
+  return requireSchool(
+    await request("/auth/login", {
+      method: "POST",
+      body: { email: email.trim(), password },
+      reportUnauthorized: false,
+      refreshOnUnauthorized: false,
+    }),
+  );
+}
+
+export async function signOut() {
+  await request("/auth/logout", {
+    method: "POST",
+    reportUnauthorized: false,
+    refreshOnUnauthorized: false,
+  });
+}
+
+// Returns the signed-in school, or null when nobody is signed in.
+export async function getCurrentSchool() {
+  try {
+    return requireSchool(
+      await request("/auth/me", { reportUnauthorized: false }),
+    );
+  } catch (error) {
+    if (error.status === 401) return null;
+    throw error;
+  }
 }
 
 export function createSchoolScopedApi(schoolId) {

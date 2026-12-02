@@ -1,6 +1,6 @@
 import cors from "cors";
 import express from "express";
-import schoolsRouter from "./routes/schools.js";
+import authRouter from "./routes/auth.js";
 import timetablesRouter from "./routes/timetables.js";
 
 const app = express();
@@ -10,13 +10,15 @@ const allowedOrigins = (process.env.FRONTEND_ORIGIN || "http://localhost:5173")
   .filter(Boolean);
 
 app.disable("x-powered-by");
-app.use(cors({ origin: allowedOrigins }));
+// credentials: true lets the browser send the sign-in cookie, but only from
+// the origins listed above.
+app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok" });
 });
-app.use("/api/schools", schoolsRouter);
+app.use("/api/auth", authRouter);
 app.use("/api/schools/:schoolId/timetables", timetablesRouter);
 app.use((_req, res) => {
   res.status(404).json({ error: "Route not found." });

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import mongoose from "mongoose";
-import School from "../models/School.js";
+import { requireSchool } from "../middleware/auth.js";
 import Timetable from "../models/Timetable.js";
 
 const router = Router({ mergeParams: true });
@@ -35,17 +35,14 @@ function validateTimetableId(req, res, next) {
   next();
 }
 
-router.use(async (req, res, next) => {
-  if (!mongoose.isObjectIdOrHexString(req.params.schoolId)) {
-    return res.status(400).json({ error: "Invalid school ID." });
-  }
-
-  const school = await School.findById(req.params.schoolId).select("_id");
-  if (!school) {
+router.use(requireSchool, (req, res, next) => {
+  // A school can only reach its own timetables. Other schools' IDs get the
+  // same response as IDs that do not exist, so nothing about them leaks.
+  if (req.params.schoolId !== String(req.school._id)) {
     return res.status(404).json({ error: "School not found." });
   }
 
-  req.schoolId = school._id;
+  req.schoolId = req.school._id;
   next();
 });
 
