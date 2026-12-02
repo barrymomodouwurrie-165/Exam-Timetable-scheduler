@@ -173,28 +173,52 @@ function TimetableStep({
   const fixedCount = Object.keys(activeFixedAssignments).length;
   const timeLabel = sittings[0] ? getTimeLabel(sittings[0]) : "—";
 
-  const canMoveToDate = (paper, dayIndex) => {
-    if (!schedule?.ok) return false;
-    const current = schedule.assignments[paper.id];
-    if (current?.dayIndex === dayIndex) return false;
+  // Checking a move runs the scheduler, so work out every valid target day
+  // once per selection instead of once per date on every render.
+  const movableDayIndexes = useMemo(() => {
+    const paper = papers.find((item) => item.id === selectedPaperId);
+    if (!paper || !schedule?.ok) return new Set();
 
-    return generateTimetable({
-      classes,
-      papers,
-      dates,
-      sittings,
-      maxPerDay: Number(maxPerDay),
-      maxParallel: Number(maxParallel),
-      earlyFirst,
-      heavySeparate,
-      fixedAssignments: {
-        ...activeFixedAssignments,
-        [paper.id]: { dayIndex, sittingIndex: 0 },
-      },
-      preferredAssignments,
-      seed,
-    }).ok;
-  };
+    const currentDayIndex = schedule.assignments[paper.id]?.dayIndex;
+    return new Set(
+      dates
+        .map((_, dayIndex) => dayIndex)
+        .filter(
+          (dayIndex) =>
+            dayIndex !== currentDayIndex &&
+            generateTimetable({
+              classes,
+              papers,
+              dates,
+              sittings,
+              maxPerDay: Number(maxPerDay),
+              maxParallel: Number(maxParallel),
+              earlyFirst,
+              heavySeparate,
+              fixedAssignments: {
+                ...activeFixedAssignments,
+                [paper.id]: { dayIndex, sittingIndex: 0 },
+              },
+              preferredAssignments,
+              seed,
+            }).ok,
+        ),
+    );
+  }, [
+    activeFixedAssignments,
+    classes,
+    dates,
+    earlyFirst,
+    heavySeparate,
+    maxParallel,
+    maxPerDay,
+    papers,
+    preferredAssignments,
+    schedule,
+    seed,
+    selectedPaperId,
+    sittings,
+  ]);
 
   const moveSelectedPaper = (dayIndex) => {
     if (!selectedPaper) return;
@@ -471,7 +495,7 @@ function TimetableStep({
                     {selectedPaper && (
                       <button
                         type="button"
-                        disabled={!canMoveToDate(selectedPaper, dayIndex)}
+                        disabled={!movableDayIndexes.has(dayIndex)}
                         onClick={() => moveSelectedPaper(dayIndex)}
                         className="mt-2 block min-h-8 rounded-md border border-light-primary/40 px-2 font-label text-label-xs text-light-primary hover:bg-light-primary-container/50 disabled:cursor-not-allowed disabled:opacity-40"
                         aria-label={`Move ${selectedPaper.name} to ${formatDay(date)}`}
