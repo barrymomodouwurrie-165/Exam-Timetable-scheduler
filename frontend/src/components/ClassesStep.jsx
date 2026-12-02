@@ -204,7 +204,7 @@ const ClassesStep = ({
         cls: [],
         category,
         tog: false,
-        core: false,
+        early: false,
         heavy: false,
       },
     ]);
@@ -352,7 +352,7 @@ const ClassesStep = ({
               />
               <FlagHead
                 title="Early"
-                caption="core subject"
+                caption="schedule first"
                 dot="bg-light-primary"
               />
               <FlagHead

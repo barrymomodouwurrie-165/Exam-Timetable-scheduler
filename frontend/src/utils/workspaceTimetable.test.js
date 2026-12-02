@@ -35,7 +35,7 @@ test("configuration payload normalizes IDs and numeric settings", () => {
     cls: [101],
     category: "elective",
     tog: false,
-    core: false,
+    early: false,
     heavy: false,
   });
 
@@ -330,7 +330,7 @@ test("saved grade schedules regenerate with their seed and fixed moves", () => {
       name: id,
       cls: ["class-a"],
       tog: false,
-      core: index === 0,
+      early: index === 0,
       heavy: false,
     }),
   );
@@ -430,4 +430,134 @@ test("settings the API would reject are reported instead of saved", () => {
   }
 
   assert.equal(getConfigurationProblem({ ...valid, maxParallel: "" }), "");
+});
+
+test("moving a paper keeps the other papers where they were", () => {
+  const configuration = createDefaultConfiguration();
+  const classes = configuration.classes.filter(({ gradeId }) => gradeId === "g12");
+  const papers = createExamPapers(
+    configuration.subjects.filter(({ gradeId }) => gradeId === "g12"),
+    classes,
+  );
+  const options = {
+    classes,
+    papers,
+    dates: getExamDates(
+      configuration.startDate,
+      configuration.endDate,
+      configuration.noExamWeekdays,
+      configuration.daysOff,
+    ),
+    sittings: configuration.sittings,
+    maxPerDay: 1,
+    maxParallel: 0,
+    earlyFirst: configuration.earlyFirst,
+    heavySeparate: configuration.heavySeparate,
+    seed: 1,
+  };
+  const initial = generateTimetable(options);
+  assert.equal(initial.ok, true);
+
+  // Regenerating from a finished layout must return it unchanged, otherwise
+  // the timetable screen would keep rewriting the saved schedule.
+  const regenerated = generateTimetable({
+    ...options,
+    preferredAssignments: initial.assignments,
+  });
+  assert.deepEqual(regenerated.assignments, initial.assignments);
+
+  // Grade 12 fills every exam day for most streams, so a move often needs a
+  // short chain of swaps. Before preferred slots, a move changed about 25 of
+  // the other 31 papers; it should now change only a handful.
+  let checkedMoves = 0;
+  let otherPapersChanged = 0;
+  for (const paper of papers) {
+    const from = initial.assignments[paper.id].dayIndex;
+    for (let dayIndex = 0; dayIndex < options.dates.length; dayIndex += 1) {
+      if (dayIndex === from) continue;
+      const moved = generateTimetable({
+        ...options,
+        fixedAssignments: { [paper.id]: { dayIndex, sittingIndex: 0 } },
+        preferredAssignments: initial.assignments,
+      });
+      if (!moved.ok) continue;
+      checkedMoves += 1;
+
+      assert.equal(moved.assignments[paper.id].dayIndex, dayIndex);
+      for (const schoolClass of classes) {
+        const days = papers
+          .filter((item) => item.classIds.includes(schoolClass.id))
+          .map((item) => moved.assignments[item.id].dayIndex);
+        assert.equal(new Set(days).size, days.length, "a stream has two papers on one day");
+      }
+      otherPapersChanged += papers.filter(
+        (other) =>
+          other.id !== paper.id &&
+          moved.assignments[other.id].dayIndex !==
+            initial.assignments[other.id].dayIndex,
+      ).length;
+    }
+  }
+  assert.ok(checkedMoves > 0);
+  assert.ok(
+    otherPapersChanged / checkedMoves < papers.length / 4,
+    `moves changed ${(otherPapersChanged / checkedMoves).toFixed(1)} other papers on average`,
+  );
+});
+
+test("the Early flag migrates from core and covers junior compulsory subjects", () => {
+  const subject = (id, gradeId, fields) => ({
+    id,
+    gradeId,
+    name: id,
+    cls: [],
+    tog: false,
+    heavy: false,
+    ...fields,
+  });
+  const record = {
+    curriculumVersion: 2,
+    grades: [
+      { id: "g7", name: "Grade 7" },
+      { id: "g12", name: "Grade 12" },
+    ],
+    classes: [],
+    // The API fills in `early: false` for records saved before version 3.
+    subjects: [
+      subject("junior-core", "g7", { category: "core", core: false, early: false }),
+      subject("junior-elective", "g7", { category: "elective", core: false, early: false }),
+      subject("senior-early", "g12", { core: true, early: false }),
+      subject("senior-other", "g12", { core: false, early: false }),
+    ],
+    settings: {},
+  };
+
+  const migrated = configurationFromTimetable(record);
+  const earlyById = Object.fromEntries(
+    migrated.subjects.map(({ id, early }) => [id, early]),
+  );
+  assert.deepEqual(earlyById, {
+    "junior-core": true,
+    "junior-elective": false,
+    "senior-early": true,
+    "senior-other": false,
+  });
+  assert.ok(migrated.subjects.every((item) => !("core" in item)));
+  assert.ok(
+    createTimetablePayload(migrated).subjects.every((item) => !("core" in item)),
+  );
+
+  // Once saved as version 3, unticking Early on a compulsory subject sticks.
+  const current = configurationFromTimetable({
+    ...record,
+    curriculumVersion: CURRICULUM_VERSION,
+    subjects: [subject("junior-core", "g7", { category: "core", early: false })],
+  });
+  assert.equal(current.subjects[0].early, false);
+
+  assert.ok(
+    DEFAULT_SUBJECTS.filter((item) => item.category === "core").every(
+      (item) => item.early,
+    ),
+  );
 });

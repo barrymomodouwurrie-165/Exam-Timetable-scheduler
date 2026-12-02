@@ -85,6 +85,10 @@ function TimetableStep({
     () => assignmentsToMap(savedSchedule?.fixedAssignments),
     [savedSchedule],
   );
+  const preferredAssignments = useMemo(
+    () => assignmentsToMap(savedSchedule?.assignments),
+    [savedSchedule],
+  );
   const seed = savedSchedule?.seed ?? 1;
   const papers = useMemo(
     () => createExamPapers(subjects, classes),
@@ -115,6 +119,7 @@ function TimetableStep({
             earlyFirst,
             heavySeparate,
             fixedAssignments: activeFixedAssignments,
+            preferredAssignments,
             seed,
           })
         : null,
@@ -129,6 +134,7 @@ function TimetableStep({
       earlyFirst,
       heavySeparate,
       activeFixedAssignments,
+      preferredAssignments,
       seed,
     ],
   );
@@ -185,6 +191,7 @@ function TimetableStep({
         ...activeFixedAssignments,
         [paper.id]: { dayIndex, sittingIndex: 0 },
       },
+      preferredAssignments,
       seed,
     }).ok;
   };
@@ -214,6 +221,8 @@ function TimetableStep({
     onScheduleUpdate({
       gradeId: selectedGradeId,
       seed: seed + 1,
+      // Drop the current layout so the new seed produces a fresh arrangement.
+      assignments: [],
       fixedAssignments: assignmentsFromMap(activeFixedAssignments),
     });
   };

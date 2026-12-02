@@ -57,7 +57,7 @@ export function createExamPapers(subjects, classes) {
       subjectId: subject.id,
       name: subject.name.trim(),
       classIds: group,
-      early: subject.core,
+      early: subject.early,
       heavy: subject.heavy,
     }));
   });
@@ -73,6 +73,7 @@ export function generateTimetable({
   earlyFirst,
   heavySeparate,
   fixedAssignments = {},
+  preferredAssignments = {},
   seed = Date.now(),
 }) {
   if (!dates.length) {
@@ -152,6 +153,7 @@ export function generateTimetable({
     classSlots: new Map(classes.map(({ id }) => [id, new Set()])),
     classDayCounts: new Map(),
     heavyDays: new Map(classes.map(({ id }) => [id, new Set()])),
+    paperSlots: new Map(),
   });
   const canPlace = (state, paper, slotIndex) => {
     if (maxParallel > 0 && state.slotPapers[slotIndex].length >= maxParallel) {
@@ -180,6 +182,7 @@ export function generateTimetable({
   const place = (state, paper, slotIndex) => {
     const dayIndex = Math.floor(slotIndex / sittings.length);
     state.slotPapers[slotIndex].push(paper.id);
+    state.paperSlots.set(paper.id, slotIndex);
 
     for (const classId of paper.classIds) {
       state.classSlots.get(classId).add(slotIndex);
@@ -192,6 +195,56 @@ export function generateTimetable({
         state.heavyDays.get(classId).add(dayIndex);
       }
     }
+  };
+  // Exact inverse of place(): a class holds at most one paper per slot and,
+  // when heavy papers are separated, at most one heavy paper per day.
+  const unplace = (state, paper) => {
+    const slotIndex = state.paperSlots.get(paper.id);
+    const dayIndex = Math.floor(slotIndex / sittings.length);
+    const slotPaperIds = state.slotPapers[slotIndex];
+    slotPaperIds.splice(slotPaperIds.indexOf(paper.id), 1);
+    state.paperSlots.delete(paper.id);
+
+    for (const classId of paper.classIds) {
+      state.classSlots.get(classId).delete(slotIndex);
+      const countKey = dayCountKey(classId, dayIndex);
+      state.classDayCounts.set(countKey, state.classDayCounts.get(countKey) - 1);
+      if (heavySeparate && paper.heavy) {
+        state.heavyDays.get(classId).delete(dayIndex);
+      }
+    }
+  };
+  const pickSlot = (state, paper, random) => {
+    let bestSlot;
+    let bestScore = Infinity;
+    for (let slotIndex = 0; slotIndex < slots; slotIndex += 1) {
+      if (!canPlace(state, paper, slotIndex)) continue;
+
+      const dayIndex = Math.floor(slotIndex / sittings.length);
+      const classLoads = paper.classIds.map(
+        (classId) =>
+          state.classDayCounts.get(dayCountKey(classId, dayIndex)) || 0,
+      );
+      const totalClassLoad = classLoads.reduce((total, count) => total + count, 0);
+      const fullestClassLoad = Math.max(0, ...classLoads);
+      const earlyScore = earlyFirst && paper.early ? dayIndex * 100 : 0;
+      const slotLoad =
+        maxParallel > 0
+          ? (state.slotPapers[slotIndex].length / maxParallel) * 4
+          : 0;
+      const score =
+        earlyScore +
+        fullestClassLoad * 10 +
+        totalClassLoad * 2 +
+        slotLoad +
+        random();
+
+      if (score < bestScore) {
+        bestScore = score;
+        bestSlot = slotIndex;
+      }
+    }
+    return bestSlot;
   };
 
   const fixedPapers = [];
@@ -232,8 +285,27 @@ export function generateTimetable({
     };
   };
 
+  // Papers keep their previous slot whenever it is still valid, so a manual
+  // move or a settings change only re-places the papers it actually affects.
+  const preferredSlots = new Map();
+  for (const [paperId, assignment] of Object.entries(preferredAssignments)) {
+    const { dayIndex, sittingIndex } = assignment || {};
+    if (
+      paperById.has(paperId) &&
+      Number.isInteger(dayIndex) &&
+      Number.isInteger(sittingIndex) &&
+      dayIndex >= 0 &&
+      dayIndex < dates.length &&
+      sittingIndex >= 0 &&
+      sittingIndex < sittings.length
+    ) {
+      preferredSlots.set(paperId, dayIndex * sittings.length + sittingIndex);
+    }
+  }
+
   const pendingPapers = papers.filter((paper) => !fixedIds.has(paper.id));
   const attempts = 100;
+  const maxRepairSteps = papers.length * 20;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     const state = createState();
     for (const { paper, slotIndex } of fixedPapers) {
@@ -257,42 +329,90 @@ export function generateTimetable({
     });
 
     let failed = false;
-    for (const paper of orderedPapers) {
-      const candidates = [];
-      for (let slotIndex = 0; slotIndex < slots; slotIndex += 1) {
-        if (canPlace(state, paper, slotIndex)) candidates.push(slotIndex);
-      }
-      if (!candidates.length) {
-        failed = true;
-        break;
+    // The first half of the attempts keeps the previous layout and repairs
+    // around it; the second half ignores it in case it blocks every solution.
+    if (preferredSlots.size && attempt < attempts / 2) {
+      const queue = [];
+      for (const paper of orderedPapers) {
+        const slotIndex = preferredSlots.get(paper.id);
+        if (slotIndex !== undefined && canPlace(state, paper, slotIndex)) {
+          place(state, paper, slotIndex);
+        } else {
+          queue.push(paper);
+        }
       }
 
-      const scores = new Map();
-      for (const slotIndex of candidates) {
-        const dayIndex = Math.floor(slotIndex / sittings.length);
-        const classLoads = paper.classIds.map(
-          (classId) =>
-            state.classDayCounts.get(dayCountKey(classId, dayIndex)) || 0,
-        );
-        const totalClassLoad = classLoads.reduce((total, count) => total + count, 0);
-        const fullestClassLoad = Math.max(0, ...classLoads);
-        const earlyScore = earlyFirst && paper.early ? dayIndex * 100 : 0;
-        const slotLoad =
-          maxParallel > 0
-            ? (state.slotPapers[slotIndex].length / maxParallel) * 4
-            : 0;
+      // Place each displaced paper in a free slot if there is one; otherwise
+      // take the slot that pushes out the fewest papers and re-queue them.
+      // Repeatedly pushed-out papers cost more, so chains do not cycle.
+      const pushCounts = new Map();
+      let steps = 0;
+      while (queue.length) {
+        if (steps++ > maxRepairSteps) {
+          failed = true;
+          break;
+        }
+        const paper = queue.shift();
+        const freeSlot = pickSlot(state, paper, random);
+        if (freeSlot !== undefined) {
+          place(state, paper, freeSlot);
+          continue;
+        }
 
-        scores.set(
-          slotIndex,
-          earlyScore +
-            fullestClassLoad * 10 +
-            totalClassLoad * 2 +
-            slotLoad +
+        const options = [];
+        for (let slotIndex = 0; slotIndex < slots; slotIndex += 1) {
+          const firstSlotOfDay =
+            Math.floor(slotIndex / sittings.length) * sittings.length;
+          const blockers = new Set();
+          for (let sitting = 0; sitting < sittings.length; sitting += 1) {
+            for (const paperId of state.slotPapers[firstSlotOfDay + sitting]) {
+              const other = paperById.get(paperId);
+              if (other.classIds.some((classId) => paper.classIds.includes(classId))) {
+                blockers.add(other);
+              }
+            }
+          }
+          if ([...blockers].some((other) => fixedIds.has(other.id))) continue;
+
+          const cost = [...blockers].reduce(
+            (total, other) => total + 1 + 2 * (pushCounts.get(other.id) || 0),
             random(),
-        );
+          );
+          options.push({ slotIndex, blockers: [...blockers], cost });
+        }
+        options.sort((a, b) => a.cost - b.cost);
+
+        let placed = false;
+        for (const { slotIndex, blockers } of options) {
+          const previousSlots = blockers.map((other) => state.paperSlots.get(other.id));
+          blockers.forEach((other) => unplace(state, other));
+          if (canPlace(state, paper, slotIndex)) {
+            place(state, paper, slotIndex);
+            for (const other of blockers) {
+              pushCounts.set(other.id, (pushCounts.get(other.id) || 0) + 1);
+              queue.push(other);
+            }
+            placed = true;
+            break;
+          }
+          blockers.forEach((other, index) =>
+            place(state, other, previousSlots[index]),
+          );
+        }
+        if (!placed) {
+          failed = true;
+          break;
+        }
       }
-      candidates.sort((a, b) => scores.get(a) - scores.get(b));
-      place(state, paper, candidates[0]);
+    } else {
+      for (const paper of orderedPapers) {
+        const slotIndex = pickSlot(state, paper, random);
+        if (slotIndex === undefined) {
+          failed = true;
+          break;
+        }
+        place(state, paper, slotIndex);
+      }
     }
 
     if (!failed) {

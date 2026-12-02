@@ -7,7 +7,10 @@ import {
   getGradeBand,
 } from "../data/defaultSchool.js";
 
-export const CURRICULUM_VERSION = 2;
+// 2: grade-specific junior and senior subject catalogs.
+// 3: the "Early" flag moved from `core` to `early`, and junior compulsory
+//    subjects are scheduled early like the senior core papers.
+export const CURRICULUM_VERSION = 3;
 const LEGACY_JUNIOR_SUBJECTS = [
   { name: "Civic Education", core: true, heavy: false },
   { name: "Mathematics", core: true, heavy: true },
@@ -47,14 +50,14 @@ function migrateLegacyJuniorSubjects(grade, subjects, classes) {
     return subject.category === "core"
       ? {
           ...subject,
-          core: legacySubject.core,
+          early: legacySubject.early,
           heavy: legacySubject.heavy,
         }
       : {
           ...subject,
           cls: legacySubject.cls.map(String),
           tog: legacySubject.tog,
-          core: legacySubject.core,
+          early: legacySubject.early,
           heavy: legacySubject.heavy,
         };
   });
@@ -154,7 +157,7 @@ export function createTimetablePayload(configuration) {
       cls: subject.cls.map(String),
       ...(subject.category ? { category: subject.category } : {}),
       tog: subject.tog,
-      core: subject.core,
+      early: subject.early,
       heavy: subject.heavy,
     })),
     schedules: configuration.schedules.map((schedule) => ({
@@ -217,17 +220,20 @@ export function configurationFromTimetable(record) {
         gradeId: String(schoolClass.gradeId),
       }))
     : [];
+  const curriculumVersion = Number(record.curriculumVersion || 0);
   let subjects = Array.isArray(record.subjects)
-    ? record.subjects.map((subject) => ({
+    ? record.subjects.map(({ core, ...subject }) => ({
         ...subject,
         id: String(subject.id),
         gradeId: String(subject.gradeId),
         cls: subject.cls.map(String),
+        // Before version 3 the Early flag was stored as `core`. The API fills
+        // in `early: false` for those records, so it cannot be trusted there.
+        early: Boolean(curriculumVersion < 3 ? core : subject.early),
       }))
     : [];
-  const curriculumVersion = Number(record.curriculumVersion || 0);
 
-  if (curriculumVersion < CURRICULUM_VERSION) {
+  if (curriculumVersion < 2) {
     for (const grade of grades) {
       const gradeSubjects = subjects.filter(
         (subject) => subject.gradeId === grade.id,
@@ -289,6 +295,19 @@ export function configurationFromTimetable(record) {
         }
       }
     }
+  }
+
+  if (curriculumVersion < 3) {
+    const juniorGradeIds = new Set(
+      grades
+        .filter((grade) => getGradeBand(grade) === "junior")
+        .map(({ id }) => id),
+    );
+    subjects = subjects.map((subject) =>
+      subject.category === "core" && juniorGradeIds.has(subject.gradeId)
+        ? { ...subject, early: true }
+        : subject,
+    );
   }
 
   return {

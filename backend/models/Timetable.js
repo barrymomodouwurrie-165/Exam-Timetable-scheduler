@@ -30,7 +30,11 @@ const subjectSchema = new Schema(
     cls: { type: [String], default: [] },
     category: { type: String, enum: ["core", "elective"] },
     tog: { type: Boolean, default: false },
-    core: { type: Boolean, default: false },
+    // Scheduled as near the start of the exam period as possible.
+    early: { type: Boolean, default: false },
+    // Legacy name for `early`, kept so records saved before curriculum
+    // version 3 can still be read and migrated by the frontend.
+    core: { type: Boolean },
     heavy: { type: Boolean, default: false },
   },
   { _id: false, id: false },

@@ -58,8 +58,8 @@ const SubjectList = ({
       <td className={`px-2.5 py-2 text-center ${b}`}>
         <Tick
           label="Early"
-          checked={s.core}
-          onChange={(on) => updateSubject(s.id, { core: on })}
+          checked={s.early}
+          onChange={(on) => updateSubject(s.id, { early: on })}
         />
       </td>
       <td className={`px-2.5 py-2 text-center ${b}`}>

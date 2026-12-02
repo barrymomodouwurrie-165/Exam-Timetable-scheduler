@@ -69,7 +69,7 @@ const GRADE_12_CLASSES = Object.fromEntries(
 );
 
 const GRADE_12_PAPERS = [
-  { name: "Civic Education", classes: Object.values(GRADE_12_CLASSES), core: true },
+  { name: "Civic Education", classes: Object.values(GRADE_12_CLASSES), early: true },
   { name: "Animal Husbandry", classes: [GRADE_12_CLASSES.agric] },
   {
     name: "Government",
@@ -84,7 +84,7 @@ const GRADE_12_PAPERS = [
   {
     name: "Mathematics",
     classes: Object.values(GRADE_12_CLASSES),
-    core: true,
+    early: true,
     heavy: true,
   },
   { name: "Horticulture", classes: [GRADE_12_CLASSES.agric] },
@@ -99,7 +99,7 @@ const GRADE_12_PAPERS = [
   {
     name: "English Language",
     classes: Object.values(GRADE_12_CLASSES),
-    core: true,
+    early: true,
   },
   { name: "Agricultural Science", classes: [GRADE_12_CLASSES.agric] },
   {
@@ -196,7 +196,7 @@ export function createDefaultSubjectsForGrade(grade, schoolClasses = []) {
         category: subject.category,
         cls: assignedClasses,
         tog: compulsory && assignedClasses.length > 1,
-        core: false,
+        early: compulsory,
         heavy: false,
       };
     });
@@ -231,7 +231,7 @@ export function createDefaultSubjectsForGrade(grade, schoolClasses = []) {
         })
         .filter(Boolean),
       tog: paper.classes.length > 1,
-      core: Boolean(paper.core),
+      early: Boolean(paper.early),
       heavy: Boolean(paper.heavy),
     }));
   }
