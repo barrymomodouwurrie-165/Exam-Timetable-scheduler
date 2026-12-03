@@ -191,13 +191,19 @@ function SignInForm({ onSignedIn }) {
   );
 }
 
-function AuthScreen({ notice, onSignedIn }) {
-  const [mode, setMode] = useState("signIn");
-
+function AuthScreen({ mode, onModeChange, onBack, notice, onSignedIn }) {
   return (
     <div className="flex min-h-screen items-start justify-center bg-light-background px-4 py-12 font-body text-light-on-background sm:items-center">
-     
+
       <div className="w-full max-w-112">
+        <button
+          type="button"
+          onClick={onBack}
+          className="mb-6 inline-flex items-center gap-1.5 rounded-md font-label text-label-sm text-light-on-surface-variant transition hover:text-light-primary focus:outline-none focus-visible:ring-4 focus-visible:ring-light-primary/20"
+        >
+          <Icon name="back" className="h-4 w-4" />
+          Back to home
+        </button>
         <header className="mb-6 flex items-center gap-3">
           <span className="inline-flex h-12 w-12 flex-none items-center justify-center rounded-lg bg-linear-to-br from-light-primary to-teal-500 text-white">
             <Icon name="calendar" className="h-6 w-6" />
@@ -236,7 +242,7 @@ function AuthScreen({ notice, onSignedIn }) {
                 type="button"
                 role="tab"
                 aria-selected={mode === value}
-                onClick={() => setMode(value)}
+                onClick={() => onModeChange(value)}
                 className={`rounded-full py-1.5 font-label text-label-md transition focus:outline-none focus-visible:ring-4 focus-visible:ring-light-primary/20 ${
                   mode === value
                     ? "bg-light-primary text-light-on-primary"

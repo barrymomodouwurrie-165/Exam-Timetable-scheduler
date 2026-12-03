@@ -189,7 +189,7 @@ export function createDefaultConfiguration() {
     earlyFirst: true,
     heavySeparate: true,
     grades: DEFAULT_GRADES.map((grade) => ({ ...grade })),
-    selectedGradeId: "g12",
+    selectedGradeId: "g10",
     classes: DEFAULT_CLASSES.map((schoolClass) => ({ ...schoolClass })),
     subjects: DEFAULT_SUBJECTS.map((subject) => ({
       ...subject,

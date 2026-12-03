@@ -7,15 +7,18 @@ export const DEFAULT_GRADES = [
   { id: "g12", name: "Grade 12" },
 ];
 
+// Each stream's name follows the grade number, so "AGRIC" is 10AGRIC in Grade 10.
+// Keys and id suffixes must be unique: they become the stream's saved id.
 const SENIOR_STREAMS = [
-  { key: "agric", name: "12AGRIC" },
-  { key: "art1", name: "12ART 1" },
-  { key: "art2", name: "12ART 2" },
-  { key: "art3", name: "12ART 3" },
-  { key: "business", name: "12BUSINESS CLASSES" },
-  { key: "science", name: "12SCIENCE" },
-  { key: "technical", name: "12 TECHNICAL" },
-  { key: "homeEconomics", idSuffix: "home-economics", name: "12 HOME ECONOMICS" },
+  { key: "agric", name: "AGRIC" },
+  { key: "art1", name: "ART 1" },
+  { key: "art2", name: "ART 2" },
+  { key: "art3", name: "ART 3" },
+  { key: "business", name: "BUSINESS CLASSES" },
+  { key: "science", name: "SCIENCE 1" },
+  { key: "science2", idSuffix: "science-2", name: "SCIENCE 2" },
+  { key: "technical", name: " TECHNICAL" },
+  { key: "homeEconomics", idSuffix: "home-economics", name: " HOME ECONOMICS" },
 ];
 
 export function createDefaultClassesForGrade(grade) {
@@ -27,7 +30,7 @@ export function createDefaultClassesForGrade(grade) {
   return SENIOR_STREAMS.map((stream) => ({
     id: `class-${grade.id}-${stream.idSuffix || stream.key}`,
     gradeId: String(grade.id),
-    name: stream.name.replace(/^12/, gradeNumber),
+    name: `${gradeNumber}${stream.name}`,
   }));
 }
 
@@ -67,6 +70,7 @@ const GRADE_12_CLASSES = Object.fromEntries(
     `class-g12-${stream.idSuffix || stream.key}`,
   ]),
 );
+const SCIENCE_STREAMS = [GRADE_12_CLASSES.science, GRADE_12_CLASSES.science2];
 
 const GRADE_12_PAPERS = [
   { name: "Civic Education", classes: Object.values(GRADE_12_CLASSES), early: true },
@@ -78,7 +82,7 @@ const GRADE_12_PAPERS = [
   { name: "Business Management", classes: [GRADE_12_CLASSES.business] },
   {
     name: "Health Science",
-    classes: [GRADE_12_CLASSES.science, GRADE_12_CLASSES.homeEconomics],
+    classes: [...SCIENCE_STREAMS, GRADE_12_CLASSES.homeEconomics],
   },
   { name: "Technical Drawing", classes: [GRADE_12_CLASSES.technical] },
   {
@@ -93,7 +97,7 @@ const GRADE_12_PAPERS = [
     classes: [GRADE_12_CLASSES.art1, GRADE_12_CLASSES.art2, GRADE_12_CLASSES.art3],
   },
   { name: "Financial Accounting", classes: [GRADE_12_CLASSES.business] },
-  { name: "Biology", classes: [GRADE_12_CLASSES.science], heavy: true },
+  { name: "Biology", classes: [...SCIENCE_STREAMS], heavy: true },
   { name: "Wood Work", classes: [GRADE_12_CLASSES.technical] },
   { name: "Clothing & Textiles", classes: [GRADE_12_CLASSES.homeEconomics] },
   {
@@ -108,7 +112,7 @@ const GRADE_12_PAPERS = [
       GRADE_12_CLASSES.art1,
       GRADE_12_CLASSES.art2,
       GRADE_12_CLASSES.art3,
-      GRADE_12_CLASSES.science,
+      ...SCIENCE_STREAMS,
       GRADE_12_CLASSES.homeEconomics,
     ],
   },
@@ -116,7 +120,7 @@ const GRADE_12_PAPERS = [
   { name: "Metal Work", classes: [GRADE_12_CLASSES.technical] },
   {
     name: "Geography",
-    classes: [GRADE_12_CLASSES.agric, GRADE_12_CLASSES.science, GRADE_12_CLASSES.art1],
+    classes: [GRADE_12_CLASSES.agric, ...SCIENCE_STREAMS, GRADE_12_CLASSES.art1],
   },
   {
     name: "Visual Arts",
@@ -127,7 +131,7 @@ const GRADE_12_PAPERS = [
   { name: "Foods & Nutrition", classes: [GRADE_12_CLASSES.homeEconomics] },
   {
     name: "Information & Communication Technology",
-    classes: [GRADE_12_CLASSES.agric, GRADE_12_CLASSES.science],
+    classes: [GRADE_12_CLASSES.agric, ...SCIENCE_STREAMS],
   },
   {
     name: "Islamic Studies",
@@ -153,7 +157,7 @@ const GRADE_12_PAPERS = [
     name: "General Science",
     classes: [
       GRADE_12_CLASSES.agric,
-      GRADE_12_CLASSES.science,
+      ...SCIENCE_STREAMS,
       GRADE_12_CLASSES.homeEconomics,
     ],
     heavy: true,
@@ -169,11 +173,11 @@ const GRADE_12_PAPERS = [
   { name: "Cost Accounting", classes: [GRADE_12_CLASSES.business] },
   { name: "Insurance", classes: [GRADE_12_CLASSES.business] },
   { name: "Applied Electricity", classes: [GRADE_12_CLASSES.technical] },
-  { name: "Chemistry", classes: [GRADE_12_CLASSES.science], heavy: true },
-  { name: "Physics", classes: [GRADE_12_CLASSES.science], heavy: true },
+  { name: "Chemistry", classes: [...SCIENCE_STREAMS], heavy: true },
+  { name: "Physics", classes: [...SCIENCE_STREAMS], heavy: true },
   {
     name: "Further Mathematics",
-    classes: [GRADE_12_CLASSES.science],
+    classes: [...SCIENCE_STREAMS],
     heavy: true,
   },
   {

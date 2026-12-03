@@ -12,6 +12,11 @@ const ICONS = {
   info: "M12 8h.01M11 12h1v5h1M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
   trash:
     "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3",
+  download: "M12 4v11M7 10l5 5 5-5M5 20h14",
+  shield: "M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3ZM9 12l2 2 4-4",
+  layers: "M12 3 3 8l9 5 9-5-9-5ZM3 13l9 5 9-5",
+  mail: "M4 6h16v12H4V6ZM4 7l8 6 8-6",
+  scale: "M12 4v16M8 20h8M5 8h14M5 8l-2.5 6a3 3 0 0 0 5 0L5 8ZM19 8l-2.5 6a3 3 0 0 0 5 0L19 8Z",
 };
 
 export function Icon({ name, className = "w-4 h-4" }) {

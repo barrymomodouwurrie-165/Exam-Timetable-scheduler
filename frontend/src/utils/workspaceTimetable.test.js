@@ -112,7 +112,7 @@ test("junior and senior grades receive their separate subject catalogs", () => {
       gradeClasses.map((schoolClass) => schoolClass.name),
       grade12StreamNames.map((name) => name.replace(/^12/, gradeId.slice(1))),
     );
-    assert.equal(gradeClasses.length, 8);
+    assert.equal(gradeClasses.length, 9);
 
     const gradeSubjects = DEFAULT_SUBJECTS.filter(
       (subject) => subject.gradeId === gradeId,
@@ -124,7 +124,7 @@ test("junior and senior grades receive their separate subject catalogs", () => {
     assert.equal(
       gradeSubjects.find((subject) => subject.name === "Civic Education").cls
         .length,
-      8,
+      9,
     );
   }
 });
@@ -223,7 +223,7 @@ test("older saved workspaces migrate subject catalogs only once", () => {
       upgradedVersionOne.classes.filter(
         (schoolClass) => schoolClass.gradeId === gradeId,
       ).length,
-      8,
+      9,
     );
     assert.equal(
       upgradedVersionOne.subjects.find(
