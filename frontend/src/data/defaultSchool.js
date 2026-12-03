@@ -169,6 +169,23 @@ const GRADE_12_PAPERS = [
   { name: "Cost Accounting", classes: [GRADE_12_CLASSES.business] },
   { name: "Insurance", classes: [GRADE_12_CLASSES.business] },
   { name: "Applied Electricity", classes: [GRADE_12_CLASSES.technical] },
+  { name: "Chemistry", classes: [GRADE_12_CLASSES.science], heavy: true },
+  { name: "Physics", classes: [GRADE_12_CLASSES.science], heavy: true },
+  {
+    name: "Further Mathematics",
+    classes: [GRADE_12_CLASSES.science],
+    heavy: true,
+  },
+  {
+    name: "Arabic",
+    classes: [GRADE_12_CLASSES.art1, GRADE_12_CLASSES.art2, GRADE_12_CLASSES.art3],
+  },
+  {
+    name: "French",
+    classes: [GRADE_12_CLASSES.art1, GRADE_12_CLASSES.art2, GRADE_12_CLASSES.art3],
+  },
+  { name: "Crop Husbandry", classes: [GRADE_12_CLASSES.agric] },
+  { name: "Fisheries", classes: [GRADE_12_CLASSES.agric] },
 ];
 
 export function getGradeBand(grade) {

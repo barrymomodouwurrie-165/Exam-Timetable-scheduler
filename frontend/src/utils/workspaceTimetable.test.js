@@ -440,6 +440,7 @@ test("moving a paper keeps the other papers where they were", () => {
   const papers = createExamPapers(
     configuration.subjects.filter(({ gradeId }) => gradeId === "g12"),
     classes,
+    configuration.combinations.filter(({ gradeId }) => gradeId === "g12"),
   );
   const options = {
     classes,
@@ -535,8 +536,11 @@ test("the Early flag migrates from core and covers junior compulsory subjects", 
   };
 
   const migrated = configurationFromTimetable(record);
+  const savedIds = new Set(record.subjects.map(({ id }) => id));
   const earlyById = Object.fromEntries(
-    migrated.subjects.map(({ id, early }) => [id, early]),
+    migrated.subjects
+      .filter(({ id }) => savedIds.has(id))
+      .map(({ id, early }) => [id, early]),
   );
   assert.deepEqual(earlyById, {
     "junior-core": true,
@@ -673,11 +677,18 @@ test("saved AND subjects are split once and religious studies combined", () => {
     migrated.subjects.map((item) => [item.name, item]),
   );
   assert.deepEqual(Object.keys(byName).sort(), [
+    "Arabic",
+    "Chemistry",
     "Christian Studies",
     "Creative Design (Paper 3)",
+    "Crop Husbandry",
+    "Fisheries",
+    "French",
+    "Further Mathematics",
     "Geography",
     "History",
     "Islamic Studies",
+    "Physics",
     "Visual Arts",
   ]);
   assert.equal(byName.Geography.id, "geo");
@@ -692,9 +703,72 @@ test("saved AND subjects are split once and religious studies combined", () => {
     },
   ]);
 
-  // Saved again at version 4, the user's choices are kept as they are.
+  // Saved again at the current version, the user's choices are kept as they are.
   const saved = createTimetablePayload(migrated);
   const separated = configurationFromTimetable({ ...saved, combinations: [] });
   assert.deepEqual(separated.combinations, []);
   assert.deepEqual(separated.subjects, migrated.subjects);
+});
+
+test("saved senior grades gain only the subjects they are missing", () => {
+  const streams = ["agric", "art1", "science"];
+  const record = {
+    curriculumVersion: 4,
+    grades: [
+      { id: "g9", name: "Grade 9" },
+      { id: "g12", name: "Grade 12" },
+    ],
+    classes: streams.map((stream) => ({
+      id: `class-g12-${stream}`,
+      gradeId: "g12",
+      name: stream,
+    })),
+    subjects: [
+      {
+        id: "g12-subject-35",
+        gradeId: "g12",
+        name: "Further Maths",
+        cls: ["class-g12-science"],
+        tog: false,
+        early: false,
+        heavy: false,
+      },
+      {
+        id: "my-physics",
+        gradeId: "g12",
+        name: " physics ",
+        cls: [],
+        tog: false,
+        early: false,
+        heavy: false,
+      },
+    ],
+    settings: {},
+  };
+
+  const migrated = configurationFromTimetable(record);
+  assert.ok(migrated.subjects.every((subject) => subject.gradeId === "g12"));
+  const added = migrated.subjects.slice(2);
+  assert.deepEqual(
+    added.map((subject) => [subject.name, subject.cls]),
+    [
+      ["Chemistry", ["class-g12-science"]],
+      ["Arabic", ["class-g12-art1"]],
+      ["French", ["class-g12-art1"]],
+      ["Crop Husbandry", ["class-g12-agric"]],
+      ["Fisheries", ["class-g12-agric"]],
+    ],
+  );
+  assert.equal(
+    new Set(migrated.subjects.map((subject) => subject.id)).size,
+    migrated.subjects.length,
+  );
+
+  // Deleting an added subject later does not bring it back.
+  const saved = createTimetablePayload({
+    ...migrated,
+    subjects: migrated.subjects.filter((subject) => subject.name !== "Arabic"),
+  });
+  const reloaded = configurationFromTimetable(saved);
+  assert.ok(!reloaded.subjects.some((subject) => subject.name === "Arabic"));
 });

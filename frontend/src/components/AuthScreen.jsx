@@ -196,8 +196,8 @@ function AuthScreen({ notice, onSignedIn }) {
 
   return (
     <div className="flex min-h-screen items-start justify-center bg-light-background px-4 py-12 font-body text-light-on-background sm:items-center">
-      {/* Not max-w-md: the theme's --spacing-md (10px) overrides that size. */}
-      <div className="w-full max-w-[28rem]">
+     
+      <div className="w-full max-w-112">
         <header className="mb-6 flex items-center gap-3">
           <span className="inline-flex h-12 w-12 flex-none items-center justify-center rounded-lg bg-linear-to-br from-light-primary to-teal-500 text-white">
             <Icon name="calendar" className="h-6 w-6" />

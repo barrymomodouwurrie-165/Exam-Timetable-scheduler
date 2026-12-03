@@ -14,9 +14,49 @@ import {
 //    subjects are scheduled early like the senior core papers.
 // 4: subjects named "X AND Y" are split into separate subjects, and
 //    Islamic and Christian studies are combined into one paper by default.
-export const CURRICULUM_VERSION = 4;
+// 5: senior grades gain the subjects missing from the catalog.
+export const CURRICULUM_VERSION = 5;
 
 const COMBINED_NAME_SEPARATOR = /\s+AND\s+/;
+
+const ADDED_SENIOR_SUBJECTS = {
+  Chemistry: [],
+  Physics: [],
+  "Further Mathematics": ["Further Maths", "Elective Mathematics"],
+  Arabic: [],
+  French: [],
+  "Crop Husbandry": [],
+  Fisheries: [],
+};
+
+const subjectNameKey = (name) =>
+  name.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]/g, "");
+
+// Adds the new senior subjects a grade does not already have under any name.
+function addMissingSeniorSubjects(grade, subjects, classes) {
+  const gradeSubjects = subjects.filter(
+    (subject) => subject.gradeId === grade.id,
+  );
+  const existingNames = new Set(
+    gradeSubjects.map((subject) => subjectNameKey(subject.name)),
+  );
+  const usedIds = new Set(subjects.map((subject) => subject.id));
+
+  return createDefaultSubjectsForGrade(grade, classes)
+    .filter((subject) => {
+      const names = [subject.name, ...(ADDED_SENIOR_SUBJECTS[subject.name] || [])];
+      return (
+        subject.name in ADDED_SENIOR_SUBJECTS &&
+        names.every((name) => !existingNames.has(subjectNameKey(name)))
+      );
+    })
+    .map((subject) => {
+      let id = subject.id;
+      while (usedIds.has(id)) id = `${id}-added`;
+      usedIds.add(id);
+      return { ...subject, id };
+    });
+}
 
 // Drops combinations whose subjects are gone or belong to another grade, keeps
 // each subject in at most one combination, and removes any left with fewer
@@ -138,7 +178,7 @@ export function createDefaultConfiguration() {
   return {
     curriculumVersion: CURRICULUM_VERSION,
     startDate: "2026-11-30",
-    endDate: "2026-12-17",
+    endDate: "2026-12-18",
     noExamWeekdays: [6, 0],
     daysOff: ["2026-12-03", "2026-12-04"],
     sittings: [
@@ -411,6 +451,15 @@ export function configurationFromTimetable(record) {
         combination.subjectIds.every((id) => !combinedIds.has(id)),
       );
       combinations = combinations.concat(religiousStudies);
+    }
+  }
+
+  if (curriculumVersion < 5) {
+    for (const grade of grades) {
+      if (getGradeBand(grade) !== "senior") continue;
+      subjects = subjects.concat(
+        addMissingSeniorSubjects(grade, subjects, classes),
+      );
     }
   }
   combinations = pruneCombinations(combinations, subjects);
