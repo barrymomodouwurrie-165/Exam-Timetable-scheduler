@@ -10,6 +10,7 @@ import {
   assignmentsToMap,
   scheduleMatchesRecord,
 } from "../utils/workspaceTimetable.js";
+import { downloadTimetablePdf } from "../utils/timetablePdf.js";
 
 const CLASS_COLORS = [
   "#168aad",
@@ -27,6 +28,16 @@ function formatDay(isoDate) {
     weekday: "short",
     day: "numeric",
     month: "short",
+    timeZone: "UTC",
+  });
+}
+
+function formatFullDay(isoDate) {
+  return new Date(`${isoDate}T00:00:00Z`).toLocaleDateString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
     timeZone: "UTC",
   });
 }
@@ -78,7 +89,8 @@ function TimetableStep({
   onBack,
 }) {
   const [selectedPaperId, setSelectedPaperId] = useState(null);
-  const [copyMessage, setCopyMessage] = useState("");
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
 
   const savedSchedule = schedules.find(
     (scheduleForGrade) => scheduleForGrade.gradeId === selectedGradeId,
@@ -253,36 +265,37 @@ function TimetableStep({
     });
   };
 
-  const copyTimetable = async () => {
-    if (!schedule?.ok) return;
-    if (!navigator.clipboard?.writeText) {
-      setCopyMessage("Clipboard access is not available in this browser.");
-      return;
-    }
-
-    const rows = [
-      ["Date", ...classes.map((schoolClass) => schoolClass.name), "TIME / DURATION"],
-      ...dates.map((date, dayIndex) => [
-        formatDay(date),
-        ...classes.map((schoolClass) => {
-          const paper = assignedPapers[dayIndex].find((item) =>
-            item.classIds.includes(schoolClass.id),
-          );
-          return paper ? paperLabelForClass(paper, schoolClass.id) : "—";
-        }),
-        timeLabel,
-      ]),
-    ];
-
+  const downloadPdf = async () => {
+    if (!schedule?.ok || downloading) return;
+    setDownloading(true);
+    setDownloadError("");
     try {
-      await navigator.clipboard.writeText(
-        rows.map((row) => row.join("\t")).join("\n"),
-      );
-      setCopyMessage("Timetable copied.");
+      await downloadTimetablePdf({
+        schoolName,
+        gradeName,
+        periodLabel: dates.length
+          ? `${formatFullDay(dates[0])} to ${formatFullDay(dates.at(-1))}  ·  ${dates.length} exam ${dates.length === 1 ? "day" : "days"}`
+          : "",
+        head: [
+          "Date",
+          ...classes.map((schoolClass) => schoolClass.name || "Unnamed stream"),
+          "Time / Duration",
+        ],
+        body: dates.map((date, dayIndex) => [
+          formatDay(date),
+          ...classes.map((schoolClass) => {
+            const paper = assignedPapers[dayIndex].find((item) =>
+              item.classIds.includes(schoolClass.id),
+            );
+            return paper ? paperLabelForClass(paper, schoolClass.id) : "—";
+          }),
+          timeLabel.replace(" (", "\n("),
+        ]),
+      });
     } catch {
-      setCopyMessage(
-        "Could not copy the timetable. Check browser clipboard permissions.",
-      );
+      setDownloadError("Could not create the PDF. Please try again.");
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -357,7 +370,7 @@ function TimetableStep({
             onChange={(event) => {
               setSelectedGradeId(event.target.value);
               setSelectedPaperId(null);
-              setCopyMessage("");
+              setDownloadError("");
             }}
           >
             {grades.map((grade) => (
@@ -410,11 +423,11 @@ function TimetableStep({
           </button>
           <button
             type="button"
-            disabled={!schedule?.ok}
-            onClick={copyTimetable}
-            className="inline-flex min-h-9 items-center rounded-md border border-light-primary px-3 font-label text-label-sm text-light-primary transition hover:bg-light-primary-container/40 disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={!schedule?.ok || downloading}
+            onClick={downloadPdf}
+            className="inline-flex min-h-9 items-center rounded-md border border-light-primary bg-light-primary px-3 font-label text-label-sm text-white transition hover:bg-light-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Copy for Excel or Word
+            {downloading ? "Preparing PDF…" : "Download timetable (PDF)"}
           </button>
         </div>
       </div>
@@ -443,9 +456,9 @@ function TimetableStep({
         </button>
       )}
 
-      {copyMessage && (
-        <p role="status" className="font-body text-body-sm text-light-on-surface-variant">
-          {copyMessage}
+      {downloadError && (
+        <p role="alert" className="font-body text-body-sm text-light-error">
+          {downloadError}
         </p>
       )}
 
