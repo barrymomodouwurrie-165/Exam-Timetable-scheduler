@@ -7,8 +7,7 @@ export const DEFAULT_GRADES = [
   { id: "g12", name: "Grade 12" },
 ];
 
-// Each stream's name follows the grade number, so "AGRIC" is 10AGRIC in Grade 10.
-// Keys and id suffixes must be unique: they become the stream's saved id.
+
 const SENIOR_STREAMS = [
   { key: "agric", name: "AGRIC" },
   { key: "art1", name: "ART 1" },
