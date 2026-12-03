@@ -587,18 +587,22 @@ test("senior subjects joined with AND are separate subjects", () => {
   }
 });
 
-test("combined subjects become one paper per stream group", () => {
+test("every subject and combination is one paper for all its streams", () => {
   const classes = ["a", "b", "c"].map((id) => ({ id, gradeId: "g", name: id }));
-  const subject = (id, cls, tog) => ({
+  const subject = (id, cls) => ({
     id,
     gradeId: "g",
     name: id,
     cls,
-    tog,
+    tog: false,
     early: false,
     heavy: id === "geo",
   });
-  const subjects = [subject("geo", ["a", "b"], true), subject("art", ["b", "c"], true)];
+  const subjects = [subject("geo", ["a", "b"]), subject("art", ["b", "c"])];
+  assert.deepEqual(
+    createExamPapers(subjects, classes).map((item) => item.classIds),
+    [["a", "b"], ["b", "c"]],
+  );
   const combination = { id: "geo-art", gradeId: "g", subjectIds: ["geo", "art"] };
 
   const [paper, ...rest] = createExamPapers(subjects, classes, [combination]);
@@ -609,17 +613,9 @@ test("combined subjects become one paper per stream group", () => {
   assert.equal(paperLabelForClass(paper, "b"), "geo / art");
   assert.equal(paperLabelForClass(paper, "c"), "art");
 
-  // Without "Same time", each stream still sits its combined subjects together.
-  const separate = createExamPapers(
-    [subject("geo", ["a", "b"], false), subject("art", ["b", "c"], false)],
-    classes,
-    [combination],
-  );
-  assert.deepEqual(separate.map((item) => item.classIds), [["a"], ["b"], ["c"]]);
-
   // A combination with one schedulable subject left is just that subject.
   const single = createExamPapers(
-    [subject("geo", ["a"], false), { ...subject("art", [], false) }],
+    [subject("geo", ["a"]), subject("art", [])],
     classes,
     [combination],
   );

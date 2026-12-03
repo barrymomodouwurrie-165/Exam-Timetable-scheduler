@@ -103,11 +103,7 @@ const ClassesStep = ({
     setSubjects((cur) =>
       cur.map((subject) => {
         const cls = subject.cls.filter((classId) => classId !== id);
-        return {
-          ...subject,
-          cls,
-          ...(subject.category === "core" ? { tog: cls.length > 1 } : {}),
-        };
+        return { ...subject, cls };
       }),
     );
   };
@@ -142,7 +138,7 @@ const ClassesStep = ({
           return subject;
         }
         const cls = [...new Set([...subject.cls, String(id)])];
-        return { ...subject, cls, tog: cls.length > 1 };
+        return { ...subject, cls };
       }),
     );
     scrollTable({ left: 99999 });
@@ -179,11 +175,7 @@ const ClassesStep = ({
         const cls = on
           ? [...new Set([...subject.cls, String(cid)])]
           : subject.cls.filter((classId) => classId !== cid);
-        return {
-          ...subject,
-          cls,
-          ...(subject.category === "core" ? { tog: cls.length > 1 } : {}),
-        };
+        return { ...subject, cls };
       }),
     );
   };
@@ -211,7 +203,6 @@ const ClassesStep = ({
         name: "",
         cls: [],
         category,
-        tog: false,
         early: false,
         heavy: false,
       },
@@ -293,13 +284,7 @@ const ClassesStep = ({
 
       <p className="max-w-[72ch] font-body text-body-md text-light-on-surface-variant text-pretty">
         Add every class or stream in this grade, then tick each one that writes
-        a subject. Tick{" "}
-        <strong className="font-semibold text-light-on-surface">
-          Same time
-        </strong>{" "}
-        when the selected classes or streams sit that paper together. This can
-        be all streams for a core subject, or just a subset that shares another
-        subject.
+        a subject. All the streams taking a subject write it on the same date.
       </p>
 
       <div
@@ -354,11 +339,6 @@ const ClassesStep = ({
               })}
 
               <FlagHead
-                title="Same time"
-                caption="one paper"
-                dot="bg-light-on-surface-variant"
-              />
-              <FlagHead
                 title="Early"
                 caption="schedule first"
                 dot="bg-light-primary"
@@ -380,7 +360,7 @@ const ClassesStep = ({
               {subjects.length === 0 ? (
               <tr>
                 <td
-                  colSpan={classes.length + 5}
+                  colSpan={classes.length + 4}
                   className="px-4 py-12 text-center font-body text-body-md text-light-on-surface-variant"
                 >
                   No subjects yet. Use “Add a subject” below to start.

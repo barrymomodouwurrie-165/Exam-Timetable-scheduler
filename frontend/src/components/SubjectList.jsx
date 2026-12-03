@@ -55,14 +55,6 @@ const SubjectList = ({
 
       <td className={`px-2.5 py-2 text-center ${b}`}>
         <Tick
-          label="Same time"
-          checked={s.tog}
-          disabled={s.cls.length < 2 || s.category === "core"}
-          onChange={(on) => updateSubject(s.id, { tog: on })}
-        />
-      </td>
-      <td className={`px-2.5 py-2 text-center ${b}`}>
-        <Tick
           label="Early"
           checked={s.early}
           onChange={(on) => updateSubject(s.id, { early: on })}

@@ -101,9 +101,9 @@ function CombinationsPanel({
           Combined subjects
         </h3>
         <p className="mt-1 max-w-[72ch] font-body text-body-sm text-light-on-surface-variant text-pretty">
-          Combined subjects are written in the same exam slot. A stream that
-          takes more than one of them sits them together, so they use one exam
-          day. Remove a subject from a combination to schedule it on its own.
+          Combined subjects are written on the same date and time, so a stream
+          taking more than one of them uses a single exam day. Remove a subject
+          from a combination to schedule it on its own.
         </p>
       </div>
 
