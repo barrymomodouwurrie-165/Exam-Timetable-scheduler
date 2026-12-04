@@ -11,7 +11,10 @@ import {
   scheduleMatchesRecord,
 } from "../utils/workspaceTimetable.js";
 import { timetableTitle } from "../utils/examTitle.js";
-import { downloadTimetablePdf } from "../utils/timetablePdf.js";
+import {
+  downloadTimetablePdf,
+  formatPdfDay,
+} from "../utils/timetablePdf.js";
 
 const CLASS_COLORS = [
   "#168aad",
@@ -284,7 +287,7 @@ function TimetableStep({
           "Time / Duration",
         ],
         body: dates.map((date, dayIndex) => [
-          formatDay(date),
+          formatPdfDay(date),
           ...classes.map((schoolClass) => {
             const paper = assignedPapers[dayIndex].find((item) =>
               item.classIds.includes(schoolClass.id),
@@ -294,7 +297,8 @@ function TimetableStep({
           timeLabel.replace(" (", "\n("),
         ]),
       });
-    } catch {
+    } catch (error) {
+      console.error("Could not create the timetable PDF.", error);
       setDownloadError("Could not create the PDF. Please try again.");
     } finally {
       setDownloading(false);
