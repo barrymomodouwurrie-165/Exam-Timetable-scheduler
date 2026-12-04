@@ -189,6 +189,7 @@ const GRADE_12_PAPERS = [
   },
   { name: "Crop Husbandry", classes: [GRADE_12_CLASSES.agric] },
   { name: "Fisheries", classes: [GRADE_12_CLASSES.agric] },
+  { name: "Electronics", classes: [GRADE_12_CLASSES.technical] },
 ];
 
 export function getGradeBand(grade) {

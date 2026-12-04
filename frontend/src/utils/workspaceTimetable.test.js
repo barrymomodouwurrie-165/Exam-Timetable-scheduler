@@ -678,6 +678,7 @@ test("saved AND subjects are split once and religious studies combined", () => {
     "Christian Studies",
     "Creative Design (Paper 3)",
     "Crop Husbandry",
+    "Electronics",
     "Fisheries",
     "French",
     "Further Mathematics",
@@ -753,6 +754,7 @@ test("saved senior grades gain only the subjects they are missing", () => {
       ["French", ["class-g12-art1"]],
       ["Crop Husbandry", ["class-g12-agric"]],
       ["Fisheries", ["class-g12-agric"]],
+      ["Electronics", []],
     ],
   );
   assert.equal(
@@ -767,4 +769,41 @@ test("saved senior grades gain only the subjects they are missing", () => {
   });
   const reloaded = configurationFromTimetable(saved);
   assert.ok(!reloaded.subjects.some((subject) => subject.name === "Arabic"));
+});
+
+test("saved senior grades gain Electronics for the technical stream", () => {
+  const record = {
+    curriculumVersion: 5,
+    grades: [
+      { id: "g9", name: "Grade 9" },
+      { id: "g11", name: "Grade 11" },
+      { id: "g12", name: "Grade 12" },
+    ],
+    classes: ["g11", "g12"].map((gradeId) => ({
+      id: `class-${gradeId}-technical`,
+      gradeId,
+      name: "Technical",
+    })),
+    subjects: [
+      {
+        id: "my-electronics",
+        gradeId: "g12",
+        name: "electronics",
+        cls: [],
+        tog: false,
+        early: false,
+        heavy: false,
+      },
+    ],
+    settings: {},
+  };
+
+  const migrated = configurationFromTimetable(record);
+  assert.deepEqual(
+    migrated.subjects.map((subject) => [subject.gradeId, subject.name, subject.cls]),
+    [
+      ["g12", "electronics", []],
+      ["g11", "Electronics", ["class-g11-technical"]],
+    ],
+  );
 });

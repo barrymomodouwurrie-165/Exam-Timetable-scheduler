@@ -1,8 +1,13 @@
 import { useRef, useMemo, useState } from "react";
 import CombinationsPanel from "./CombinationsPanel.jsx";
+import PracticalsMenu from "./PracticalsMenu.jsx";
 import SubjectList from "./SubjectList.jsx";
 import { Icon, Stat, TertiaryButton } from "./UiPrimitives.jsx";
 import { getGradeBand } from "../data/defaultSchool.js";
+import {
+  createPracticalSubject,
+  getAvailablePracticals,
+} from "../utils/practicals.js";
 import { createExamPapers } from "../utils/timetable.js";
 
 const cellInput =
@@ -86,6 +91,14 @@ const ClassesStep = ({
     );
   }, [subjects, combinations]);
   const namedSubjects = subjects.filter((s) => s.name.trim()).length;
+  // Juniors do not sit practicals.
+  const isSeniorGrade =
+    getGradeBand(grades.find((grade) => grade.id === selectedGradeId)) ===
+    "senior";
+  const availablePracticals = useMemo(
+    () => getAvailablePracticals(subjects),
+    [subjects],
+  );
 
   const scrollTable = (opts) =>
     requestAnimationFrame(() =>
@@ -207,6 +220,18 @@ const ClassesStep = ({
         heavy: false,
       },
     ]);
+    scrollTable({ top: 99999 });
+  };
+
+  const addPractical = (practical) => {
+    onEdited();
+    const practicalSubject = createPracticalSubject(
+      practical,
+      selectedGradeId,
+      subjects,
+      uid(),
+    );
+    setSubjects((cur) => [...cur, practicalSubject]);
     scrollTable({ top: 99999 });
   };
 
@@ -397,6 +422,12 @@ const ClassesStep = ({
         <TertiaryButton icon="plus" onClick={addSubject}>
           Add a subject
         </TertiaryButton>
+        {isSeniorGrade && (
+          <PracticalsMenu
+            available={availablePracticals}
+            onAdd={addPractical}
+          />
+        )}
         <TertiaryButton icon="plus" onClick={addClass}>
           Add a class or stream
         </TertiaryButton>
