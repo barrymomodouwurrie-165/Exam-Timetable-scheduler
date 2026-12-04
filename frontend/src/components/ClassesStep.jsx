@@ -8,6 +8,7 @@ import {
   createPracticalSubject,
   getAvailablePracticals,
 } from "../utils/practicals.js";
+import { EXAM_TITLES, timetableTitle } from "../utils/examTitle.js";
 import { createExamPapers } from "../utils/timetable.js";
 
 const cellInput =
@@ -58,6 +59,8 @@ const ClassesStep = ({
   combinations,
   setCombinations,
   isExample,
+  examTitle,
+  setExamTitle,
   grades,
   selectedGradeId,
   setSelectedGradeId,
@@ -243,6 +246,37 @@ const ClassesStep = ({
       tabIndex={0}
       className="flex flex-col gap-5"
     >
+      <div className="flex flex-wrap items-end gap-4 rounded-lg border border-light-outline bg-light-surface p-4">
+        <label className="flex min-w-52 flex-col gap-1 font-label text-label-sm text-light-on-surface">
+          Examination title
+          <select
+            className={cellInput}
+            value={examTitle}
+            onChange={(event) => setExamTitle(event.target.value)}
+            aria-describedby="exam-title-help"
+          >
+            <option value="">No title</option>
+            {EXAM_TITLES.map((title) => (
+              <option key={title} value={title}>
+                {title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p
+          id="exam-title-help"
+          className="min-w-0 flex-1 basis-60 pb-2 font-body text-body-sm text-light-on-surface-variant text-pretty"
+        >
+          Shown on every grade&rsquo;s timetable, for example &ldquo;
+          {timetableTitle(
+            grades.find((grade) => grade.id === selectedGradeId)?.name ||
+              "Grade 10",
+            examTitle,
+          )}
+          &rdquo;.
+        </p>
+      </div>
+
       <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border border-light-outline bg-light-surface p-4">
         <label className="flex min-w-52 flex-col gap-1 font-label text-label-sm text-light-on-surface">
           Grade to edit

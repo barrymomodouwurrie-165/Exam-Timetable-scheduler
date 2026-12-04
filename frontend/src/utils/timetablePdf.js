@@ -5,8 +5,8 @@ const OUTLINE = [207, 217, 224];
 const SURFACE_VARIANT = [233, 239, 243];
 const STRIPE = [246, 249, 251];
 
-export function timetablePdfFileName(schoolName, gradeName) {
-  const slug = [schoolName, gradeName, "exam timetable"]
+export function timetablePdfFileName(schoolName, title) {
+  const slug = [schoolName, title]
     .filter(Boolean)
     .join(" ")
     .toLowerCase()
@@ -17,14 +17,14 @@ export function timetablePdfFileName(schoolName, gradeName) {
 
 export async function downloadTimetablePdf(timetable) {
   const doc = await createTimetablePdf(timetable);
-  doc.save(timetablePdfFileName(timetable.schoolName, timetable.gradeName));
+  doc.save(timetablePdfFileName(timetable.schoolName, timetable.title));
 }
 
 // head is one row of column titles, body the timetable rows; the first column
 // is the date and the last the time and duration.
 export async function createTimetablePdf({
   schoolName,
-  gradeName,
+  title,
   periodLabel,
   head,
   body,
@@ -50,7 +50,7 @@ export async function createTimetablePdf({
   doc.setFont("helvetica", "bold");
   doc.setFontSize(16);
   doc.setTextColor(...INK);
-  doc.text(`${gradeName} Examination Timetable`, pageWidth / 2, y, {
+  doc.text(title, pageWidth / 2, y, {
     align: "center",
   });
   y += 6;

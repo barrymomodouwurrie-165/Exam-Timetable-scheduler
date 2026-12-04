@@ -10,6 +10,7 @@ import {
   assignmentsToMap,
   scheduleMatchesRecord,
 } from "../utils/workspaceTimetable.js";
+import { timetableTitle } from "../utils/examTitle.js";
 import { downloadTimetablePdf } from "../utils/timetablePdf.js";
 
 const CLASS_COLORS = [
@@ -75,6 +76,7 @@ function TimetableStep({
   setSelectedGradeId,
   gradeName,
   schoolName,
+  examTitle,
   startDate,
   endDate,
   noExamWeekdays,
@@ -272,7 +274,7 @@ function TimetableStep({
     try {
       await downloadTimetablePdf({
         schoolName,
-        gradeName,
+        title: timetableTitle(gradeName, examTitle),
         periodLabel: dates.length
           ? `${formatFullDay(dates[0])} to ${formatFullDay(dates.at(-1))}  ·  ${dates.length} exam ${dates.length === 1 ? "day" : "days"}`
           : "",
@@ -359,7 +361,7 @@ function TimetableStep({
             </p>
           )}
           <h2 className="font-headline text-headline-lg text-light-on-surface">
-            {gradeName} examination timetable
+            {timetableTitle(gradeName, examTitle)}
           </h2>
         </div>
         <label className="flex min-w-52 flex-col gap-1 font-label text-label-sm text-light-on-surface">

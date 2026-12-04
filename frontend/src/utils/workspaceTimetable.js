@@ -8,6 +8,7 @@ import {
   DEFAULT_SUBJECTS,
   getGradeBand,
 } from "../data/defaultSchool.js";
+import { normalizeExamTitle } from "./examTitle.js";
 
 // 2: grade-specific junior and senior subject catalogs.
 // 3: the "Early" flag moved from `core` to `early`, and junior compulsory
@@ -194,6 +195,7 @@ export function createDefaultConfiguration() {
     maxParallel: "0",
     earlyFirst: true,
     heavySeparate: true,
+    examTitle: "",
     grades: DEFAULT_GRADES.map((grade) => ({ ...grade })),
     selectedGradeId: "g10",
     classes: DEFAULT_CLASSES.map((schoolClass) => ({ ...schoolClass })),
@@ -261,6 +263,7 @@ export function createTimetablePayload(configuration) {
       maxParallel: Number(configuration.maxParallel),
       earlyFirst: configuration.earlyFirst,
       heavySeparate: configuration.heavySeparate,
+      examTitle: normalizeExamTitle(configuration.examTitle),
     },
     grades: configuration.grades.map((grade) => ({
       id: String(grade.id),
@@ -488,6 +491,7 @@ export function configurationFromTimetable(record) {
     maxParallel: String(settings.maxParallel ?? 0),
     earlyFirst: settings.earlyFirst ?? defaults.earlyFirst,
     heavySeparate: settings.heavySeparate ?? defaults.heavySeparate,
+    examTitle: normalizeExamTitle(settings.examTitle),
     grades,
     selectedGradeId: grades.some(
       (grade) => grade.id === String(record.selectedGradeId),

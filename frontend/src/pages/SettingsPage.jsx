@@ -66,6 +66,7 @@ const SettingsPage = ({ school, onSignOut }) => {
     maxParallel,
     earlyFirst,
     heavySeparate,
+    examTitle,
     grades,
     selectedGradeId,
     classes,
@@ -118,6 +119,7 @@ const SettingsPage = ({ school, onSignOut }) => {
     updateConfigurationField("earlyFirst", value);
   const setHeavySeparate = (value) =>
     updateConfigurationField("heavySeparate", value);
+  const setExamTitle = (value) => updateConfigurationField("examTitle", value);
   const setSelectedGradeId = (value) =>
     updateConfigurationField("selectedGradeId", value);
   const setClasses = (value) => updateConfigurationField("classes", value);
@@ -619,6 +621,8 @@ const SettingsPage = ({ school, onSignOut }) => {
                 combinations={gradeCombinations}
                 setCombinations={setCombinations}
                 isExample={isExample}
+                examTitle={examTitle}
+                setExamTitle={setExamTitle}
                 grades={grades}
                 selectedGradeId={selectedGradeId}
                 setSelectedGradeId={setSelectedGradeId}
@@ -640,6 +644,7 @@ const SettingsPage = ({ school, onSignOut }) => {
               setSelectedGradeId={setSelectedGradeId}
               gradeName={selectedGrade?.name || "Selected grade"}
               schoolName={school.name}
+              examTitle={examTitle}
               startDate={startDate}
               endDate={endDate}
               noExamWeekdays={noExamWeekdays}

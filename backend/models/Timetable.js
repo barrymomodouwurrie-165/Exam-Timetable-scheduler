@@ -4,6 +4,16 @@ const { Schema } = mongoose;
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
 const timePattern = /^\d{2}:\d{2}$/;
 const isInteger = Number.isInteger;
+// Keep in step with EXAM_TITLES in frontend/src/utils/examTitle.js.
+const EXAM_TITLES = [
+  "Mid-Term",
+  "End of First Term",
+  "End of Second Term",
+  "End of Third Term",
+  "Trial",
+  "Pre-Mock",
+  "Mock",
+];
 
 const gradeSchema = new Schema(
   {
@@ -82,6 +92,8 @@ const settingsSchema = new Schema(
     },
     earlyFirst: { type: Boolean, default: true },
     heavySeparate: { type: Boolean, default: true },
+    // Printed in the timetable title; empty when no title is chosen.
+    examTitle: { type: String, enum: ["", ...EXAM_TITLES], default: "" },
   },
   { _id: false, id: false },
 );
