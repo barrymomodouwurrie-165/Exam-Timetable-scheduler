@@ -84,14 +84,51 @@ test("two exam times fit two papers a day without clashes", () => {
   }
 });
 
-test("a stream's only paper of the day goes in the first exam time", () => {
-  const papers = papersFor(3);
-  const dates = ["2026-12-07", "2026-12-08", "2026-12-09"];
-  const result = build({ papers, dates, sittings: [morning, afternoon] });
-  assert.equal(result.ok, true, result.error);
+test("days are filled from the start, leaving free slots only at the end", () => {
+  // Each stream has 9 papers: 3 shared and 6 of its own.
+  const papers = [
+    ...Array.from({ length: 3 }, (_, index) => ({
+      id: `shared-${index}`,
+      name: `Shared ${index}`,
+      classIds: ["a", "b"],
+    })),
+    ...["a", "b"].flatMap((classId) =>
+      Array.from({ length: 6 }, (_, index) => ({
+        id: `${classId}-${index}`,
+        name: `${classId} ${index}`,
+        classIds: [classId],
+      })),
+    ),
+  ];
+  const dates = [
+    "2026-12-07",
+    "2026-12-08",
+    "2026-12-09",
+    "2026-12-10",
+    "2026-12-11",
+  ];
 
-  for (const paper of papers) {
-    assert.equal(result.assignments[paper.id].sittingIndex, 0, paper.id);
+  for (let seed = 1; seed <= 10; seed += 1) {
+    const result = build({
+      papers,
+      dates,
+      sittings: [morning, afternoon],
+      seed,
+    });
+    assert.equal(result.ok, true, result.error);
+
+    for (const classId of ["a", "b"]) {
+      const perDay = [0, 0, 0, 0, 0];
+      const lastDay = [];
+      for (const paper of papers.filter((item) => item.classIds.includes(classId))) {
+        const { dayIndex, sittingIndex } = result.assignments[paper.id];
+        perDay[dayIndex] += 1;
+        if (dayIndex === 4) lastDay.push(sittingIndex);
+      }
+      // Four full days of two papers, then one paper in the morning.
+      assert.deepEqual(perDay, [2, 2, 2, 2, 1], `${classId}, seed ${seed}`);
+      assert.deepEqual(lastDay, [0]);
+    }
   }
 });
 
@@ -129,7 +166,11 @@ test("Early and Heavy papers are kept apart when the period allows it", () => {
     { id: "physics", name: "Physics", classIds: ["a"], heavy: true },
     { id: "chemistry", name: "Chemistry", classIds: ["a"], heavy: true },
     { id: "history", name: "History", classIds: ["a"] },
+    { id: "art", name: "Art", classIds: ["a"] },
+    { id: "music", name: "Music", classIds: ["a"] },
   ];
+  // Eight papers fill four days exactly, with enough ordinary papers to sit
+  // beside each Heavy one.
   const dates = ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10"];
 
   for (let seed = 1; seed <= 20; seed += 1) {
@@ -161,11 +202,11 @@ test("Early and Heavy papers are kept apart when the period allows it", () => {
     }
   }
 
-  // Keeping them apart needs four days. With three, Early and Heavy papers
-  // share a day instead of the timetable asking for more exam days, but two
-  // Heavy papers still never share one.
+  // Without the ordinary papers, keeping them apart would need four days.
+  // With three, Early and Heavy papers share a day instead of the timetable
+  // asking for more exam days, but two Heavy papers still never share one.
   const shortPeriod = build({
-    papers,
+    papers: papers.filter((paper) => !["art", "music"].includes(paper.id)),
     dates: dates.slice(0, 3),
     sittings: [morning, afternoon],
     earlyFirst: true,

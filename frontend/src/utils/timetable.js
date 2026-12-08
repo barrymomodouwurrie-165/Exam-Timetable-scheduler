@@ -304,9 +304,9 @@ export function generateTimetable({
       if (!canPlace(state, paper, slotIndex)) continue;
 
       const dayIndex = Math.floor(slotIndex / sittings.length);
-      // Fill earlier exam times first, so a stream's only paper of the day
-      // is not left in the afternoon with the morning empty.
-      const sittingScore = (slotIndex % sittings.length) * 5;
+      // Fill the earliest free slot: every exam time of the first day, then
+      // the next day, so any empty slots are left at the end of the period.
+      const slotOrderScore = slotIndex * 10;
       // Keep Early and Heavy papers on different days for a stream where
       // possible. This is a preference, not a rule: when no other slot is
       // free they may share a day, so no extra exam days are needed.
@@ -319,12 +319,6 @@ export function generateTimetable({
             return (paper.heavy && hasEarly) || (paper.early && hasHeavy);
           }).length
         : 0;
-      const classLoads = paper.classIds.map(
-        (classId) =>
-          state.classDayCounts.get(dayCountKey(classId, dayIndex)) || 0,
-      );
-      const totalClassLoad = classLoads.reduce((total, count) => total + count, 0);
-      const fullestClassLoad = Math.max(0, ...classLoads);
       const earlyScore = earlyFirst && paper.early ? dayIndex * 100 : 0;
       const slotLoad =
         maxParallel > 0
@@ -332,10 +326,8 @@ export function generateTimetable({
           : 0;
       const score =
         earlyScore +
-        fullestClassLoad * 10 +
-        totalClassLoad * 2 +
+        slotOrderScore +
         slotLoad +
-        sittingScore +
         earlyHeavyClashes * earlyHeavyWeight +
         random();
 
@@ -402,7 +394,70 @@ export function generateTimetable({
     }
   }
 
+  // Empty slots a stream has before its last paper. Zero means every stream
+  // fills its days from the start, with any free slots only at the end.
+  const countGaps = (state) => {
+    let gaps = 0;
+    for (const takenSlots of state.classSlots.values()) {
+      if (!takenSlots.size) continue;
+      gaps += Math.max(...takenSlots) + 1 - takenSlots.size;
+    }
+    return gaps;
+  };
+
+  const createsEarlyHeavyClash = (state, paper, slotIndex) => {
+    if (!heavySeparate) return false;
+    const dayIndex = Math.floor(slotIndex / sittings.length);
+    return paper.classIds.some((classId) => {
+      const hasHeavy = state.heavyDays.get(classId)?.has(dayIndex);
+      const hasEarly =
+        (state.earlyDayCounts.get(dayCountKey(classId, dayIndex)) || 0) > 0;
+      return (paper.heavy && hasEarly) || (paper.early && hasHeavy);
+    });
+  };
+
+  // Move papers into earlier empty slots while that closes gaps. Each move
+  // must lower the total number of gaps, so the loop always ends.
+  const closeGaps = (state, keepEarlyHeavyApart) => {
+    let gaps = countGaps(state);
+    let moved = true;
+    while (moved && gaps > 0) {
+      moved = false;
+      const movable = pendingPapers
+        .filter((paper) => state.paperSlots.has(paper.id))
+        .sort(
+          (a, b) => state.paperSlots.get(b.id) - state.paperSlots.get(a.id),
+        );
+      for (const paper of movable) {
+        const from = state.paperSlots.get(paper.id);
+        unplace(state, paper);
+        let placedAt = from;
+        for (let to = 0; to < from; to += 1) {
+          if (!canPlace(state, paper, to)) continue;
+          if (keepEarlyHeavyApart && createsEarlyHeavyClash(state, paper, to)) {
+            continue;
+          }
+          place(state, paper, to);
+          const nextGaps = countGaps(state);
+          if (nextGaps < gaps) {
+            gaps = nextGaps;
+            placedAt = to;
+            break;
+          }
+          unplace(state, paper);
+        }
+        if (placedAt === from) {
+          place(state, paper, from);
+        } else {
+          moved = true;
+        }
+      }
+    }
+    return gaps;
+  };
+
   const pendingPapers = papers.filter((paper) => !fixedIds.has(paper.id));
+  let best = null;
   const attempts = 100;
   const maxRepairSteps = papers.length * 20;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
@@ -418,9 +473,9 @@ export function generateTimetable({
     }
 
     const random = randomForSeed(attempt);
-    // Try hard to keep Early and Heavy papers apart first. If that keeps
-    // failing, ease off and then drop the preference, so the timetable is
-    // never refused only because of it.
+    // Try hard to keep Early and Heavy papers apart first. If that fails or
+    // leaves empty slots before the end, ease off and then drop the
+    // preference, so it never costs an exam day or a gap.
     const earlyHeavyWeight =
       attempt < attempts * 0.4 ? 1000 : attempt < attempts * 0.7 ? 30 : 0;
     const orderedPapers = [...pendingPapers];
@@ -433,8 +488,9 @@ export function generateTimetable({
     });
 
     let failed = false;
-    
-    if (preferredSlots.size && attempt < attempts / 2) {
+    const keepingSavedLayout = preferredSlots.size && attempt < attempts / 2;
+
+    if (keepingSavedLayout) {
       const queue = [];
       for (const paper of orderedPapers) {
         const slotIndex = preferredSlots.get(paper.id);
@@ -526,9 +582,27 @@ export function generateTimetable({
           };
         }
       }
-      return { ok: true, assignments, paperCount: papers.length };
+      const result = { ok: true, assignments, paperCount: papers.length };
+      // A saved layout is kept as it is, so papers do not jump around.
+      if (keepingSavedLayout) return result;
+
+      // Otherwise prefer a layout with no empty slots before the end. Later
+      // attempts relax the Early and Heavy preference, so a gap it caused
+      // can be closed by letting them share a day.
+      const gaps = closeGaps(state, earlyHeavyWeight > 0);
+      for (const paperId of Object.keys(assignments)) {
+        const slotIndex = state.paperSlots.get(paperId);
+        assignments[paperId] = {
+          dayIndex: Math.floor(slotIndex / sittings.length),
+          sittingIndex: slotIndex % sittings.length,
+        };
+      }
+      if (gaps === 0) return result;
+      if (!best || gaps < best.gaps) best = { gaps, result };
     }
   }
+
+  if (best) return best.result;
 
   return {
     ok: false,
