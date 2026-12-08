@@ -120,3 +120,60 @@ test("overlapping exam times are reported instead of scheduled", () => {
   assert.equal(result.ok, false);
   assert.match(result.error, /Paper 2/);
 });
+
+test("Early and Heavy papers are kept apart when the period allows it", () => {
+  const papers = [
+    { id: "maths", name: "Maths", classIds: ["a"], early: true, heavy: true },
+    { id: "english", name: "English", classIds: ["a"], early: true },
+    { id: "civic", name: "Civic", classIds: ["a"], early: true },
+    { id: "physics", name: "Physics", classIds: ["a"], heavy: true },
+    { id: "chemistry", name: "Chemistry", classIds: ["a"], heavy: true },
+    { id: "history", name: "History", classIds: ["a"] },
+  ];
+  const dates = ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10"];
+
+  for (let seed = 1; seed <= 20; seed += 1) {
+    const result = build({
+      papers,
+      dates,
+      sittings: [morning, afternoon],
+      earlyFirst: true,
+      heavySeparate: true,
+      seed,
+    });
+    assert.equal(result.ok, true, result.error);
+
+    const byDay = new Map();
+    for (const paper of papers) {
+      const { dayIndex } = result.assignments[paper.id];
+      byDay.set(dayIndex, [...(byDay.get(dayIndex) || []), paper]);
+    }
+    for (const dayPapers of byDay.values()) {
+      const heavy = dayPapers.filter((paper) => paper.heavy);
+      const early = dayPapers.filter((paper) => paper.early);
+      assert.ok(heavy.length <= 1, `two Heavy papers: ${dayPapers.map((p) => p.id)}`);
+      if (heavy.length) {
+        assert.ok(
+          early.every((paper) => paper === heavy[0]),
+          `Early and Heavy together: ${dayPapers.map((p) => p.id)}`,
+        );
+      }
+    }
+  }
+
+  // Keeping them apart needs four days. With three, Early and Heavy papers
+  // share a day instead of the timetable asking for more exam days, but two
+  // Heavy papers still never share one.
+  const shortPeriod = build({
+    papers,
+    dates: dates.slice(0, 3),
+    sittings: [morning, afternoon],
+    earlyFirst: true,
+    heavySeparate: true,
+  });
+  assert.equal(shortPeriod.ok, true, shortPeriod.error);
+  const heavyDays = papers
+    .filter((paper) => paper.heavy)
+    .map((paper) => shortPeriod.assignments[paper.id].dayIndex);
+  assert.equal(new Set(heavyDays).size, heavyDays.length);
+});

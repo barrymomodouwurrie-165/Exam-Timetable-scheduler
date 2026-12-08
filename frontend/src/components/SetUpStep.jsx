@@ -273,6 +273,12 @@ const SetUpStep = ({
                 Keep subjects marked{" "}
                 <strong className="font-semibold">Heavy</strong> on different
                 days for the same class
+                {sittings.length > 1 && (
+                  <>
+                    , and where possible away from days with an{" "}
+                    <strong className="font-semibold">Early</strong> subject
+                  </>
+                )}
               </Switch>
             </div>
           </Card>

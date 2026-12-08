@@ -223,6 +223,8 @@ export function generateTimetable({
     classSlots: new Map(classes.map(({ id }) => [id, new Set()])),
     classDayCounts: new Map(),
     heavyDays: new Map(classes.map(({ id }) => [id, new Set()])),
+    // How many Early papers each class has on each day.
+    earlyDayCounts: new Map(),
     paperSlots: new Map(),
   });
   const canPlace = (state, paper, slotIndex) => {
@@ -264,6 +266,12 @@ export function generateTimetable({
       if (heavySeparate && paper.heavy) {
         state.heavyDays.get(classId).add(dayIndex);
       }
+      if (heavySeparate && paper.early) {
+        state.earlyDayCounts.set(
+          countKey,
+          (state.earlyDayCounts.get(countKey) || 0) + 1,
+        );
+      }
     }
   };
  
@@ -281,9 +289,15 @@ export function generateTimetable({
       if (heavySeparate && paper.heavy) {
         state.heavyDays.get(classId).delete(dayIndex);
       }
+      if (heavySeparate && paper.early) {
+        state.earlyDayCounts.set(
+          countKey,
+          state.earlyDayCounts.get(countKey) - 1,
+        );
+      }
     }
   };
-  const pickSlot = (state, paper, random) => {
+  const pickSlot = (state, paper, random, earlyHeavyWeight) => {
     let bestSlot;
     let bestScore = Infinity;
     for (let slotIndex = 0; slotIndex < slots; slotIndex += 1) {
@@ -293,6 +307,18 @@ export function generateTimetable({
       // Fill earlier exam times first, so a stream's only paper of the day
       // is not left in the afternoon with the morning empty.
       const sittingScore = (slotIndex % sittings.length) * 5;
+      // Keep Early and Heavy papers on different days for a stream where
+      // possible. This is a preference, not a rule: when no other slot is
+      // free they may share a day, so no extra exam days are needed.
+      const earlyHeavyClashes = heavySeparate
+        ? paper.classIds.filter((classId) => {
+            const hasHeavy = state.heavyDays.get(classId)?.has(dayIndex);
+            const hasEarly =
+              (state.earlyDayCounts.get(dayCountKey(classId, dayIndex)) || 0) >
+              0;
+            return (paper.heavy && hasEarly) || (paper.early && hasHeavy);
+          }).length
+        : 0;
       const classLoads = paper.classIds.map(
         (classId) =>
           state.classDayCounts.get(dayCountKey(classId, dayIndex)) || 0,
@@ -310,6 +336,7 @@ export function generateTimetable({
         totalClassLoad * 2 +
         slotLoad +
         sittingScore +
+        earlyHeavyClashes * earlyHeavyWeight +
         random();
 
       if (score < bestScore) {
@@ -391,6 +418,11 @@ export function generateTimetable({
     }
 
     const random = randomForSeed(attempt);
+    // Try hard to keep Early and Heavy papers apart first. If that keeps
+    // failing, ease off and then drop the preference, so the timetable is
+    // never refused only because of it.
+    const earlyHeavyWeight =
+      attempt < attempts * 0.4 ? 1000 : attempt < attempts * 0.7 ? 30 : 0;
     const orderedPapers = [...pendingPapers];
     orderedPapers.sort((a, b) => {
       const priority = (paper) =>
@@ -422,7 +454,7 @@ export function generateTimetable({
           break;
         }
         const paper = queue.shift();
-        const freeSlot = pickSlot(state, paper, random);
+        const freeSlot = pickSlot(state, paper, random, earlyHeavyWeight);
         if (freeSlot !== undefined) {
           place(state, paper, freeSlot);
           continue;
@@ -475,7 +507,7 @@ export function generateTimetable({
       }
     } else {
       for (const paper of orderedPapers) {
-        const slotIndex = pickSlot(state, paper, random);
+        const slotIndex = pickSlot(state, paper, random, earlyHeavyWeight);
         if (slotIndex === undefined) {
           failed = true;
           break;

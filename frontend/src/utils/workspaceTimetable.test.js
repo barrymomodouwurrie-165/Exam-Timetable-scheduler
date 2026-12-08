@@ -839,3 +839,50 @@ test("the daily paper limit follows the number of saved exam times", () => {
   assert.equal(older.maxPerDay, 1);
   assert.equal(getConfigurationProblem(older), "");
 });
+
+test("the default Grade 12 timetable builds with two papers a day", () => {
+  const configuration = createDefaultConfiguration();
+  const classes = configuration.classes.filter(({ gradeId }) => gradeId === "g12");
+  const papers = createExamPapers(
+    configuration.subjects.filter(({ gradeId }) => gradeId === "g12"),
+    classes,
+    configuration.combinations.filter(({ gradeId }) => gradeId === "g12"),
+  );
+  const sittings = [
+    { id: "1", name: "Paper 1", start: "08:30", end: "10:30" },
+    { id: "2", name: "Paper 2", start: "11:30", end: "13:30" },
+  ];
+  const result = generateTimetable({
+    classes,
+    papers,
+    dates: getExamDates(
+      configuration.startDate,
+      configuration.endDate,
+      configuration.noExamWeekdays,
+      configuration.daysOff,
+    ),
+    sittings,
+    maxPerDay: sittings.length,
+    maxParallel: 0,
+    earlyFirst: true,
+    heavySeparate: true,
+    seed: 1,
+  });
+  assert.equal(result.ok, true, result.error);
+
+  for (const schoolClass of classes) {
+    const days = new Map();
+    for (const paper of papers.filter((item) => item.classIds.includes(schoolClass.id))) {
+      const { dayIndex } = result.assignments[paper.id];
+      days.set(dayIndex, [...(days.get(dayIndex) || []), paper]);
+    }
+    for (const dayPapers of days.values()) {
+      assert.ok(dayPapers.length <= 2);
+      const heavy = dayPapers.filter((paper) => paper.heavy);
+      assert.ok(heavy.length <= 1);
+      if (heavy.length) {
+        assert.ok(dayPapers.every((paper) => paper === heavy[0] || !paper.early));
+      }
+    }
+  }
+});
