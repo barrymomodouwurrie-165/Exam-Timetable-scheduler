@@ -1,4 +1,4 @@
-// Keep in step with backend/utils/passwords.js, which enforces the same rules.
+
 export const PASSWORD_RULES = [
   { label: "At least 8 characters", test: (value) => value.length >= 8 },
   { label: "An uppercase letter (A–Z)", test: (value) => /[A-Z]/.test(value) },
@@ -10,7 +10,7 @@ export const PASSWORD_RULES = [
   },
 ];
 
-// The backend uses bcrypt, which only reads the first 72 bytes.
+
 export const MAX_PASSWORD_LENGTH = 72;
 
 export function passwordMeetsRules(password) {

@@ -72,11 +72,18 @@ const settingsSchema = new Schema(
       type: [{ type: String, match: isoDatePattern }],
       default: [],
     },
+    // One exam time per paper a stream can write in a day.
+    // Keep the limit in step with MAX_SITTINGS_PER_DAY in
+    // frontend/src/utils/timetable.js.
     sittings: {
       type: [sittingSchema],
       default: () => [
         { id: "default", name: "Examination", start: "08:30", end: "12:00" },
       ],
+      validate: {
+        validator: (sittings) => sittings.length >= 1 && sittings.length <= 4,
+        message: "Use between 1 and 4 exam times per day.",
+      },
     },
     maxPerDay: {
       type: Number,

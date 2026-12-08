@@ -1,6 +1,4 @@
-// Practicals are written on a different day from the theory and objectives
-// papers. They are optional: a senior grade adds only the ones it sits.
-// `theory` lists the names the theory subject may have in the catalog.
+
 export const PRACTICALS = [
   { name: "Biology Practicals", theory: ["Biology"] },
   { name: "Chemistry Practicals", theory: ["Chemistry"] },
@@ -17,7 +15,7 @@ export const PRACTICALS = [
   },
 ];
 
-// "Woodwork" matches "Wood Work", and "Practical" matches "Practicals".
+
 const nameKey = (name) =>
   name
     .toLowerCase()
@@ -25,13 +23,13 @@ const nameKey = (name) =>
     .replace(/[^a-z0-9]/g, "")
     .replace(/practicals?$/, "practicals");
 
-// The practicals a grade does not have yet, in catalog order.
+
 export function getAvailablePracticals(gradeSubjects) {
   const existing = new Set(gradeSubjects.map((subject) => nameKey(subject.name)));
   return PRACTICALS.filter((practical) => !existing.has(nameKey(practical.name)));
 }
 
-// A new practical subject, ticked for the streams that write its theory paper.
+
 export function createPracticalSubject(practical, gradeId, gradeSubjects, id) {
   const theoryKeys = new Set(practical.theory.map(nameKey));
   const cls = [

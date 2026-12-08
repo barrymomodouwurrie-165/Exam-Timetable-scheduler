@@ -69,6 +69,8 @@ function getTimeLabel(sitting) {
   return `${formatClockTime(sitting.start)} - ${formatClockTime(sitting.end)} (${durationLabel})`;
 }
 
+const slotKey = (dayIndex, sittingIndex) => `${dayIndex}:${sittingIndex}`;
+
 function TimetableStep({
   active,
   classes,
@@ -119,12 +121,14 @@ function TimetableStep({
   );
   const activeFixedAssignments = useMemo(() => {
     const paperIds = new Set(papers.map((paper) => paper.id));
+    // A move into an exam time that has since been removed is dropped.
     return Object.fromEntries(
-      Object.entries(fixedAssignments).filter(([paperId]) =>
-        paperIds.has(paperId),
+      Object.entries(fixedAssignments).filter(
+        ([paperId, { sittingIndex }]) =>
+          paperIds.has(paperId) && sittingIndex < sittings.length,
       ),
     );
-  }, [fixedAssignments, papers]);
+  }, [fixedAssignments, papers, sittings.length]);
   const schedule = useMemo(
     () =>
       active
@@ -183,28 +187,43 @@ function TimetableStep({
   const assignedPapers = useMemo(() => {
     if (!schedule?.ok) return [];
     return dates.map((_, dayIndex) =>
-      papers.filter(
-        (paper) => schedule.assignments[paper.id]?.dayIndex === dayIndex,
+      sittings.map((_, sittingIndex) =>
+        papers.filter((paper) => {
+          const assignment = schedule.assignments[paper.id];
+          return (
+            assignment?.dayIndex === dayIndex &&
+            assignment.sittingIndex === sittingIndex
+          );
+        }),
       ),
     );
-  }, [dates, papers, schedule]);
+  }, [dates, papers, schedule, sittings]);
   const selectedPaper = papers.find((paper) => paper.id === selectedPaperId);
   const fixedCount = Object.keys(activeFixedAssignments).length;
-  const timeLabel = sittings[0] ? getTimeLabel(sittings[0]) : "—";
+  const timeLabels = sittings.map((sitting) => getTimeLabel(sitting));
+  const paperFor = (dayIndex, sittingIndex, classId) =>
+    assignedPapers[dayIndex][sittingIndex].find((item) =>
+      item.classIds.includes(classId),
+    );
 
-  // Checking a move runs the scheduler, so work out every valid target day
-  // once per selection instead of once per date on every render.
-  const movableDayIndexes = useMemo(() => {
+  // Checking a move runs the scheduler, so work out every valid target slot
+  // once per selection instead of once per slot on every render.
+  const movableSlots = useMemo(() => {
     const paper = papers.find((item) => item.id === selectedPaperId);
     if (!paper || !schedule?.ok) return new Set();
 
-    const currentDayIndex = schedule.assignments[paper.id]?.dayIndex;
+    const current = schedule.assignments[paper.id];
+    const slots = dates.flatMap((_, dayIndex) =>
+      sittings.map((_, sittingIndex) => ({ dayIndex, sittingIndex })),
+    );
     return new Set(
-      dates
-        .map((_, dayIndex) => dayIndex)
+      slots
         .filter(
-          (dayIndex) =>
-            dayIndex !== currentDayIndex &&
+          ({ dayIndex, sittingIndex }) =>
+            !(
+              dayIndex === current?.dayIndex &&
+              sittingIndex === current?.sittingIndex
+            ) &&
             generateTimetable({
               classes,
               papers,
@@ -216,12 +235,13 @@ function TimetableStep({
               heavySeparate,
               fixedAssignments: {
                 ...activeFixedAssignments,
-                [paper.id]: { dayIndex, sittingIndex: 0 },
+                [paper.id]: { dayIndex, sittingIndex },
               },
               preferredAssignments,
               seed,
             }).ok,
-        ),
+        )
+        .map(({ dayIndex, sittingIndex }) => slotKey(dayIndex, sittingIndex)),
     );
   }, [
     activeFixedAssignments,
@@ -239,14 +259,14 @@ function TimetableStep({
     sittings,
   ]);
 
-  const moveSelectedPaper = (dayIndex) => {
+  const moveSelectedPaper = (dayIndex, sittingIndex) => {
     if (!selectedPaper) return;
     onScheduleUpdate({
       gradeId: selectedGradeId,
       seed,
       fixedAssignments: assignmentsFromMap({
         ...activeFixedAssignments,
-        [selectedPaper.id]: { dayIndex, sittingIndex: 0 },
+        [selectedPaper.id]: { dayIndex, sittingIndex },
       }),
     });
     setSelectedPaperId(null);
@@ -286,16 +306,17 @@ function TimetableStep({
           ...classes.map((schoolClass) => schoolClass.name || "Unnamed stream"),
           "Time / Duration",
         ],
-        body: dates.map((date, dayIndex) => [
-          formatPdfDay(date),
-          ...classes.map((schoolClass) => {
-            const paper = assignedPapers[dayIndex].find((item) =>
-              item.classIds.includes(schoolClass.id),
-            );
-            return paper ? paperLabelForClass(paper, schoolClass.id) : "—";
-          }),
-          timeLabel.replace(" (", "\n("),
-        ]),
+        body: dates.flatMap((date, dayIndex) =>
+          sittings.map((_, sittingIndex) => [
+            formatPdfDay(date),
+            ...classes.map((schoolClass) => {
+              const paper = paperFor(dayIndex, sittingIndex, schoolClass.id);
+              return paper ? paperLabelForClass(paper, schoolClass.id) : "—";
+            }),
+            timeLabels[sittingIndex].replace(" (", "\n("),
+          ]),
+        ),
+        rowsPerDay: sittings.length,
       });
     } catch (error) {
       console.error("Could not create the timetable PDF.", error);
@@ -415,7 +436,8 @@ function TimetableStep({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="font-body text-body-sm text-light-on-surface-variant">
-          Select a paper, then use “Move here” on a date to reschedule it.
+          Select a paper, then use “Move here” on a date and time to
+          reschedule it.
           Shared papers move together across their streams.
         </p>
         <div className="flex flex-wrap gap-2">
@@ -507,49 +529,74 @@ function TimetableStep({
           </thead>
           <tbody>
             {schedule?.ok ? (
-              dates.map((date, dayIndex) => (
-                <tr key={date}>
-                  <th
-                    scope="row"
-                    className="sticky left-0 border-b border-r border-light-outline bg-light-surface-variant px-3 py-3 text-left align-top font-label text-label-sm text-light-on-surface"
-                  >
-                    {formatDay(date)}
-                    {selectedPaper && (
-                      <button
-                        type="button"
-                        disabled={!movableDayIndexes.has(dayIndex)}
-                        onClick={() => moveSelectedPaper(dayIndex)}
-                        className="mt-2 block min-h-8 rounded-md border border-light-primary/40 px-2 font-label text-label-xs text-light-primary hover:bg-light-primary-container/50 disabled:cursor-not-allowed disabled:opacity-40"
-                        aria-label={`Move ${selectedPaper.name} to ${formatDay(date)}`}
-                      >
-                        Move here
-                      </button>
-                    )}
-                  </th>
-                  {classes.map((schoolClass, classIndex) => {
-                    const paper = assignedPapers[dayIndex].find((item) =>
-                      item.classIds.includes(schoolClass.id),
-                    );
-                    return (
+              dates.flatMap((date, dayIndex) =>
+                sittings.map((sitting, sittingIndex) => {
+                  const lastOfDay = sittingIndex === sittings.length - 1;
+                  // A solid line between days, a dashed one between papers.
+                  const rowBorder = lastOfDay
+                    ? "border-b border-light-outline"
+                    : "border-b border-dashed border-light-outline/70";
+                  return (
+                    <tr key={`${date}:${sitting.id}`}>
+                      {sittingIndex === 0 && (
+                        <th
+                          scope="rowgroup"
+                          rowSpan={sittings.length}
+                          className="sticky left-0 border-b border-r border-light-outline bg-light-surface-variant px-3 py-3 text-left align-top font-label text-label-sm text-light-on-surface"
+                        >
+                          {formatDay(date)}
+                        </th>
+                      )}
+                      {classes.map((schoolClass, classIndex) => {
+                        const paper = paperFor(
+                          dayIndex,
+                          sittingIndex,
+                          schoolClass.id,
+                        );
+                        return (
+                          <td
+                            key={schoolClass.id}
+                            className={`min-w-44 px-2 py-2 align-top ${rowBorder}`}
+                          >
+                            {paper ? (
+                              renderPaper(paper, classIndex, schoolClass.id)
+                            ) : (
+                              <span className="font-body text-body-sm text-light-on-surface-variant">
+                                —
+                              </span>
+                            )}
+                          </td>
+                        );
+                      })}
                       <td
-                        key={schoolClass.id}
-                        className="min-w-44 border-b border-light-outline px-2 py-2 align-top"
+                        className={`whitespace-nowrap px-3 py-3 align-top font-body text-body-sm text-light-on-surface ${rowBorder}`}
                       >
-                        {paper ? (
-                          renderPaper(paper, classIndex, schoolClass.id)
-                        ) : (
-                          <span className="font-body text-body-sm text-light-on-surface-variant">
-                            —
+                        {sittings.length > 1 && (
+                          <span className="block font-label text-label-xs text-light-on-surface-variant">
+                            Paper {sittingIndex + 1}
                           </span>
                         )}
+                        {timeLabels[sittingIndex]}
+                        {selectedPaper && (
+                          <button
+                            type="button"
+                            disabled={
+                              !movableSlots.has(slotKey(dayIndex, sittingIndex))
+                            }
+                            onClick={() =>
+                              moveSelectedPaper(dayIndex, sittingIndex)
+                            }
+                            className="mt-2 block min-h-8 rounded-md border border-light-primary/40 px-2 font-label text-label-xs text-light-primary hover:bg-light-primary-container/50 disabled:cursor-not-allowed disabled:opacity-40"
+                            aria-label={`Move ${selectedPaper.name} to ${formatDay(date)}, Paper ${sittingIndex + 1}`}
+                          >
+                            Move here
+                          </button>
+                        )}
                       </td>
-                    );
-                  })}
-                  <td className="whitespace-nowrap border-b border-light-outline px-3 py-3 align-top font-body text-body-sm text-light-on-surface">
-                    {timeLabel}
-                  </td>
-                </tr>
-              ))
+                    </tr>
+                  );
+                }),
+              )
             ) : (
               <tr>
                 <td

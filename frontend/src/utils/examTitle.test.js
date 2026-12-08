@@ -31,7 +31,6 @@ test("the examination title is saved with the settings", () => {
   assert.equal(payload.settings.examTitle, "End of Second Term");
   assert.equal(configurationFromTimetable(payload).examTitle, "End of Second Term");
 
-  // Workspaces saved before titles existed have none.
   const { examTitle, ...olderSettings } = payload.settings;
   assert.equal(examTitle, "End of Second Term");
   assert.equal(

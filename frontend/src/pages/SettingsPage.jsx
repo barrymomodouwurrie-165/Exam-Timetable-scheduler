@@ -12,6 +12,7 @@ import TimetableStep from "../components/TimetableStep.jsx";
 import WizardNavigation from "../components/WizardNavigation.jsx";
 import { Icon } from "../components/UiPrimitives.jsx";
 import { countExamDays } from "../utils/examSetup.js";
+import { MAX_SITTINGS_PER_DAY } from "../utils/timetable.js";
 import {
   createDefaultClassesForGrade,
   createDefaultCombinationsForGrade,
@@ -112,7 +113,20 @@ const SettingsPage = ({ school, onSignOut }) => {
   const setNoExamWeekdays = (value) =>
     updateConfigurationField("noExamWeekdays", value);
   const setDaysOff = (value) => updateConfigurationField("daysOff", value);
-  const setSittings = (value) => updateConfigurationField("sittings", value);
+  // Each exam time is one paper slot, named by its order, and the daily
+  // paper limit follows the number of exam times.
+  const setSittings = (updater) =>
+    setConfiguration((current) => {
+      const nextSittings = updater(current.sittings).map((sitting, index) => ({
+        ...sitting,
+        name: `Paper ${index + 1}`,
+      }));
+      return {
+        ...current,
+        sittings: nextSittings,
+        maxPerDay: nextSittings.length,
+      };
+    });
   const setMaxParallel = (value) =>
     updateConfigurationField("maxParallel", value);
   const setEarlyFirst = (value) =>
@@ -153,6 +167,34 @@ const SettingsPage = ({ school, onSignOut }) => {
       current.map((sitting) =>
         sitting.id === id ? { ...sitting, [field]: value } : sitting,
       ),
+    );
+
+  const addSitting = () =>
+    setSittings((current) => {
+      if (current.length >= MAX_SITTINGS_PER_DAY) return current;
+      const last = current.at(-1);
+      const id = String(
+        Math.max(0, ...current.map((sitting) => Number(sitting.id) || 0)) + 1,
+      );
+      // Start the new paper an hour after the last one ends, for the same length.
+      const toMinutes = (value) => {
+        const [hours, minutes] = value.split(":").map(Number);
+        return hours * 60 + minutes;
+      };
+      const toTime = (minutes) =>
+        `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+      const lastStart = toMinutes(last?.start || "08:30");
+      const lastEnd = toMinutes(last?.end || "10:30");
+      const start = Math.min(lastEnd + 60, 22 * 60);
+      const end = Math.min(start + Math.max(lastEnd - lastStart, 30), 23 * 60 + 59);
+      return [...current, { id, name: "", start: toTime(start), end: toTime(end) }];
+    });
+
+  const removeSitting = (id) =>
+    setSittings((current) =>
+      current.length > 1
+        ? current.filter((sitting) => sitting.id !== id)
+        : current,
     );
 
   const toggleWeekday = (day) =>
@@ -600,6 +642,8 @@ const SettingsPage = ({ school, onSignOut }) => {
                 setDaysOff={setDaysOff}
                 setDayOffInput={setDayOffInput}
                 updateSitting={updateSitting}
+                addSitting={addSitting}
+                removeSitting={removeSitting}
                 addDayOff={addDayOff}
                 examDays={examDays}
                 toggleWeekday={toggleWeekday}

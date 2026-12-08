@@ -94,7 +94,7 @@ const ClassesStep = ({
     );
   }, [subjects, combinations]);
   const namedSubjects = subjects.filter((s) => s.name.trim()).length;
-  // Juniors do not sit practicals.
+  
   const isSeniorGrade =
     getGradeBand(grades.find((grade) => grade.id === selectedGradeId)) ===
     "senior";

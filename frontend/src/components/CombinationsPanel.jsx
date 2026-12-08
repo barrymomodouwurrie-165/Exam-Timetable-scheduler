@@ -39,7 +39,7 @@ function CombinationsPanel({
     }
 
     onEdited();
-    // Combining with a subject that is already combined adds to that group.
+     
     setCombinations((current) => [
       ...current.filter(
         (combination) =>

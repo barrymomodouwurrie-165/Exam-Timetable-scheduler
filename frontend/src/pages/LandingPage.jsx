@@ -23,7 +23,7 @@ const FEATURES = [
   {
     icon: "scale",
     title: "Balanced workload",
-    text: "Heavy papers are kept on separate days, and core papers like English and Mathematics can be scheduled first.",
+    text: "Heavy papers are kept on separate days, and core papers like English and Mathematics may be scheduled first.",
   },
   {
     icon: "sliders",

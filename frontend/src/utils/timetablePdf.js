@@ -94,7 +94,22 @@ function wordsFit(doc, table, fontSize) {
   });
 }
 
-function drawTable(doc, autoTable, { head, body, startY, fontSize, rowHeight }) {
+// With more than one paper a day, each day's date is written once in a cell
+// spanning that day's rows. The rows after the first leave the date out.
+function spanDates(body, rowsPerDay) {
+  if (rowsPerDay <= 1) return body;
+  return body.map((row, index) =>
+    index % rowsPerDay === 0
+      ? [{ content: row[0], rowSpan: rowsPerDay }, ...row.slice(1)]
+      : row.slice(1),
+  );
+}
+
+function drawTable(
+  doc,
+  autoTable,
+  { head, body, rowsPerDay, startY, fontSize, rowHeight },
+) {
   const columnCount = head.length;
   const padding = fontSize * 0.25;
   const dateWidth =
@@ -107,7 +122,7 @@ function drawTable(doc, autoTable, { head, body, startY, fontSize, rowHeight }) 
 
   autoTable(doc, {
     head: [head],
-    body,
+    body: spanDates(body, rowsPerDay),
     startY,
     margin: { left: MARGIN, right: MARGIN, bottom: MARGIN + FOOTER_SPACE },
     tableWidth: "auto",
@@ -129,7 +144,7 @@ function drawTable(doc, autoTable, { head, body, startY, fontSize, rowHeight }) 
       halign: "center",
     },
     bodyStyles: { minCellHeight: rowHeight },
-    alternateRowStyles: { fillColor: STRIPE },
+    // Stripe whole days, so a day's papers share one background.
     columnStyles: {
       0: { fontStyle: "bold", fillColor: SURFACE_VARIANT, cellWidth: dateWidth },
       [columnCount - 1]: {
@@ -139,6 +154,13 @@ function drawTable(doc, autoTable, { head, body, startY, fontSize, rowHeight }) 
       },
     },
     didParseCell: (data) => {
+      if (
+        data.section === "body" &&
+        data.column.index > 0 &&
+        Math.floor(data.row.index / rowsPerDay) % 2 === 1
+      ) {
+        data.cell.styles.fillColor = STRIPE;
+      }
       const isPaperCell =
         data.section === "body" &&
         data.column.index > 0 &&
@@ -160,6 +182,7 @@ export async function createTimetablePdf({
   periodLabel,
   head,
   body,
+  rowsPerDay = 1,
 }) {
   const [{ jsPDF }, { autoTable }] = await Promise.all([
     import("jspdf"),
@@ -176,6 +199,7 @@ export async function createTimetablePdf({
     const table = drawTable(doc, autoTable, {
       head,
       body,
+      rowsPerDay,
       startY,
       fontSize,
       rowHeight,

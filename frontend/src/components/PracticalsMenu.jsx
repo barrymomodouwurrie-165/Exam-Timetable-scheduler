@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon, TertiaryButton } from "./UiPrimitives.jsx";
 
-// Lets a senior grade add the practicals it sits, one at a time.
+
 const PracticalsMenu = ({ available, onAdd }) => {
   const [open, setOpen] = useState(false);
   const menuRef = useRef(null);

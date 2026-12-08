@@ -9,14 +9,9 @@ import {
   getGradeBand,
 } from "../data/defaultSchool.js";
 import { normalizeExamTitle } from "./examTitle.js";
+import { getSittingsProblem } from "./timetable.js";
 
-// 2: grade-specific junior and senior subject catalogs.
-// 3: the "Early" flag moved from `core` to `early`, and junior compulsory
-//    subjects are scheduled early like the senior core papers.
-// 4: subjects named "X AND Y" are split into separate subjects, and
-//    Islamic and Christian studies are combined into one paper by default.
-// 5: senior grades gain the subjects missing from the catalog.
-// 6: senior grades gain Electronics for the technical stream.
+
 export const CURRICULUM_VERSION = 6;
 
 const COMBINED_NAME_SEPARATOR = /\s+AND\s+/;
@@ -38,8 +33,7 @@ const ADDED_TECHNICAL_SUBJECTS = {
 const subjectNameKey = (name) =>
   name.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]/g, "");
 
-// Adds the given senior subjects a grade does not already have under any of
-// their names. `addedSubjects` maps each subject name to its other names.
+
 function addMissingSeniorSubjects(grade, subjects, classes, addedSubjects) {
   const gradeSubjects = subjects.filter(
     (subject) => subject.gradeId === grade.id,
@@ -65,9 +59,7 @@ function addMissingSeniorSubjects(grade, subjects, classes, addedSubjects) {
     });
 }
 
-// Drops combinations whose subjects are gone or belong to another grade, keeps
-// each subject in at most one combination, and removes any left with fewer
-// than two subjects.
+
 export function pruneCombinations(combinations, subjects) {
   const gradeBySubjectId = new Map(
     subjects.map((subject) => [subject.id, subject.gradeId]),
@@ -84,8 +76,7 @@ export function pruneCombinations(combinations, subjects) {
   });
 }
 
-// "Geography AND Visual Arts" becomes Geography and Visual Arts. A part that
-// already exists as its own subject in the grade gains the streams instead.
+
 function splitCombinedSubjects(subjects) {
   const nameKey = (gradeId, name) => `${gradeId}|${name.trim().toLowerCase()}`;
   const idByName = new Map(
@@ -299,8 +290,6 @@ export function createTimetablePayload(configuration) {
   };
 }
 
-// Mirrors the backend Timetable schema so invalid settings are explained to
-// the user instead of failing autosave with a raw validation error.
 export function getConfigurationProblem(configuration) {
   const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
   const timePattern = /^\d{2}:\d{2}$/;
@@ -319,8 +308,10 @@ export function getConfigurationProblem(configuration) {
         !timePattern.test(sitting.end || ""),
     )
   ) {
-    return "Enter a start and end time for the exam sitting.";
+    return "Enter a start and end time for each paper.";
   }
+  const sittingsProblem = getSittingsProblem(configuration.sittings);
+  if (sittingsProblem) return sittingsProblem;
 
   const maxPerDay = Number(configuration.maxPerDay);
   if (!Number.isInteger(maxPerDay) || maxPerDay < 1) {
@@ -356,8 +347,6 @@ export function configurationFromTimetable(record) {
         id: String(subject.id),
         gradeId: String(subject.gradeId),
         cls: subject.cls.map(String),
-        // Before version 3 the Early flag was stored as `core`. The API fills
-        // in `early: false` for those records, so it cannot be trusted there.
         early: Boolean(curriculumVersion < 3 ? core : subject.early),
       }))
     : [];
@@ -477,17 +466,21 @@ export function configurationFromTimetable(record) {
   }
   combinations = pruneCombinations(combinations, subjects);
 
+  const sittings = (
+    Array.isArray(settings.sittings) && settings.sittings.length
+      ? settings.sittings
+      : defaults.sittings
+  ).map((sitting) => ({ ...sitting, id: String(sitting.id) }));
+
   return {
     curriculumVersion: CURRICULUM_VERSION,
     startDate: settings.startDate ?? defaults.startDate,
     endDate: settings.endDate ?? defaults.endDate,
     noExamWeekdays: [...(settings.noExamWeekdays ?? defaults.noExamWeekdays)],
     daysOff: [...(settings.daysOff ?? defaults.daysOff)],
-    sittings: (settings.sittings ?? defaults.sittings).map((sitting) => ({
-      ...sitting,
-      id: String(sitting.id),
-    })),
-    maxPerDay: Number(settings.maxPerDay ?? defaults.maxPerDay),
+    sittings,
+    // A stream writes at most one paper per exam time each day.
+    maxPerDay: sittings.length,
     maxParallel: String(settings.maxParallel ?? 0),
     earlyFirst: settings.earlyFirst ?? defaults.earlyFirst,
     heavySeparate: settings.heavySeparate ?? defaults.heavySeparate,

@@ -4,15 +4,14 @@ const API_BASE_URL = (
 
 let unauthorizedHandler = null;
 
-// Called when a signed-in request is rejected because the session ended.
+
 export function setUnauthorizedHandler(handler) {
   unauthorizedHandler = handler;
 }
 
 let refreshInFlight = null;
 
-// Access tokens are short-lived. Swap the refresh cookie for a new pair,
-// sharing one request when several calls expire at the same moment.
+
 function refreshAccessToken() {
   refreshInFlight ??= fetch(`${API_BASE_URL}/auth/refresh`, {
     method: "POST",
@@ -40,7 +39,7 @@ async function request(
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       method,
-      // Sends the httpOnly sign-in cookie set by the API.
+    
       credentials: "include",
       headers: body === undefined ? undefined : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -147,7 +146,7 @@ export async function signOut() {
   });
 }
 
-// Returns the signed-in school, or null when nobody is signed in.
+
 export async function getCurrentSchool() {
   try {
     return requireSchool(

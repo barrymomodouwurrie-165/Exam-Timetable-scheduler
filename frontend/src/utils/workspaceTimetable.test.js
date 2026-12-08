@@ -422,6 +422,12 @@ test("settings the API would reject are reported instead of saved", () => {
     { maxParallel: "-1" },
     { maxParallel: "1.5" },
     { maxPerDay: 0 },
+    {
+      sittings: [
+        { id: "1", name: "Paper 1", start: "08:30", end: "10:30" },
+        { id: "2", name: "Paper 2", start: "10:00", end: "12:00" },
+      ],
+    },
   ];
   for (const change of invalidCases) {
     assert.notEqual(
@@ -806,4 +812,30 @@ test("saved senior grades gain Electronics for the technical stream", () => {
       ["g11", "Electronics", ["class-g11-technical"]],
     ],
   );
+});
+
+test("the daily paper limit follows the number of saved exam times", () => {
+  const sittings = [
+    { id: "1", name: "Paper 1", start: "08:30", end: "10:30" },
+    { id: "2", name: "Paper 2", start: "11:30", end: "13:30" },
+  ];
+  const twoPapers = configurationFromTimetable({
+    settings: { sittings, maxPerDay: 1 },
+  });
+  assert.equal(twoPapers.sittings.length, 2);
+  assert.equal(twoPapers.maxPerDay, 2);
+  assert.equal(getConfigurationProblem(twoPapers), "");
+
+  // Timetables saved before this change have one exam time.
+  const older = configurationFromTimetable({
+    settings: {
+      sittings: [
+        { id: "default", name: "Examination", start: "08:30", end: "12:00" },
+      ],
+      maxPerDay: 1,
+    },
+  });
+  assert.equal(older.sittings.length, 1);
+  assert.equal(older.maxPerDay, 1);
+  assert.equal(getConfigurationProblem(older), "");
 });

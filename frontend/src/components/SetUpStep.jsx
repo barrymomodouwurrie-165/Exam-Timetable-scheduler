@@ -14,10 +14,16 @@ import {
   formatDuration,
   minutesBetween,
 } from "../utils/examSetup.js";
+import {
+  MAX_SITTINGS_PER_DAY,
+  getSittingsProblem,
+} from "../utils/timetable.js";
 
 const SetUpStep = ({
   sittings,
   updateSitting,
+  addSitting,
+  removeSitting,
   startDate,
   setStartDate,
   endDate,
@@ -38,6 +44,7 @@ const SetUpStep = ({
   examDays,
   setStep,
 }) => {
+  const sittingsProblem = getSittingsProblem(sittings);
   return (
     <div>
       <main
@@ -144,44 +151,79 @@ const SetUpStep = ({
 
           <Card
             icon="clock"
-            title="Shared exam time"
-            subtitle="All streams in the selected grade sit their paper at this time each exam day."
+            title="Exam times"
+            subtitle="Add one time for each paper a stream writes in a day. All streams in the selected grade share these times."
           >
-            {sittings[0] && (
-              <div className="flex flex-col gap-3">
-                <div className="flex items-center justify-between">
-                  <span className="font-label text-label-sm text-light-on-surface">
-                    One sitting per day
-                  </span>
-                  <span className="rounded-full bg-light-primary-container px-2 py-0.5 font-label text-label-xs text-light-primary tabular-nums">
-                    {formatDuration(
-                      minutesBetween(sittings[0].start, sittings[0].end),
-                    )}
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <Field label="Starts" className="min-w-0">
-                    <input
-                      type="time"
-                      className={inputBase}
-                      value={sittings[0].start}
-                      onChange={(e) =>
-                        updateSitting(sittings[0].id, "start", e.target.value)
-                      }
-                    />
-                  </Field>
-                  <Field label="Ends" className="min-w-0">
-                    <input
-                      type="time"
-                      className={inputBase}
-                      value={sittings[0].end}
-                      onChange={(e) =>
-                        updateSitting(sittings[0].id, "end", e.target.value)
-                      }
-                    />
-                  </Field>
-                </div>
+            <ol className="flex flex-col gap-3">
+              {sittings.map((sitting, index) => (
+                <li key={sitting.id} className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-label text-label-sm text-light-on-surface">
+                      Paper {index + 1}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="rounded-full bg-light-primary-container px-2 py-0.5 font-label text-label-xs text-light-primary tabular-nums">
+                        {formatDuration(
+                          minutesBetween(sitting.start, sitting.end),
+                        )}
+                      </span>
+                      {sittings.length > 1 && (
+                        <button
+                          type="button"
+                          aria-label={`Remove Paper ${index + 1} time`}
+                          onClick={() => removeSitting(sitting.id)}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-full text-light-on-surface-variant transition hover:bg-light-error-container hover:text-light-error focus:outline-none focus-visible:ring-4 focus-visible:ring-light-primary/20"
+                        >
+                          <Icon name="x" className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Field label="Starts" className="min-w-0">
+                      <input
+                        type="time"
+                        className={inputBase}
+                        value={sitting.start}
+                        onChange={(e) =>
+                          updateSitting(sitting.id, "start", e.target.value)
+                        }
+                      />
+                    </Field>
+                    <Field label="Ends" className="min-w-0">
+                      <input
+                        type="time"
+                        className={inputBase}
+                        value={sitting.end}
+                        onChange={(e) =>
+                          updateSitting(sitting.id, "end", e.target.value)
+                        }
+                      />
+                    </Field>
+                  </div>
+                </li>
+              ))}
+            </ol>
+
+            {sittingsProblem && (
+              <p
+                role="alert"
+                className="rounded-md border border-light-error/30 bg-light-error-container px-3 py-2 font-body text-body-sm text-light-on-error-container"
+              >
+                {sittingsProblem}
+              </p>
+            )}
+
+            {sittings.length < MAX_SITTINGS_PER_DAY ? (
+              <div>
+                <TertiaryButton icon="plus" onClick={addSitting}>
+                  Add another paper
+                </TertiaryButton>
               </div>
+            ) : (
+              <p className="font-body text-body-sm text-light-on-surface-variant">
+                Up to {MAX_SITTINGS_PER_DAY} papers per day.
+              </p>
             )}
           </Card>
 
@@ -191,8 +233,12 @@ const SetUpStep = ({
             subtitle="Limits the timetable must respect."
           >
             <p className="font-body text-body-sm text-light-on-surface-variant">
-              Each stream writes at most one paper per exam date. Subjects
-              shared by selected streams are scheduled together.
+              Each stream writes at most{" "}
+              {sittings.length === 1
+                ? "one paper"
+                : `${sittings.length} papers`}{" "}
+              per exam date, one at each exam time. Subjects shared by
+              selected streams are scheduled together.
             </p>
 
             <Field
@@ -246,10 +292,10 @@ const SetUpStep = ({
               <Operator>×</Operator>
               <Stat
                 value={sittings.length}
-                label={sittings.length === 1 ? "Sitting" : "Sittings"}
+                label={sittings.length === 1 ? "Paper a day" : "Papers a day"}
               />
               <Operator>=</Operator>
-              <Stat value={examDays * sittings.length} label="In total" />
+              <Stat value={examDays * sittings.length} label="Paper slots" />
             </div>
 
             <button

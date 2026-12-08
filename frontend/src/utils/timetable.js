@@ -13,6 +13,37 @@ function timeInMinutes(value) {
   return hours * 60 + minutes;
 }
 
+// Most papers a stream can write in one day, one per exam time.
+export const MAX_SITTINGS_PER_DAY = 4;
+
+// Returns a message when the exam times cannot be used, or "" when they can.
+// Times must be valid, end after they start, and follow each other in order
+// without overlapping, so Paper 1 is always the earliest paper of the day.
+export function getSittingsProblem(sittings) {
+  if (!Array.isArray(sittings) || !sittings.length) {
+    return "Add at least one exam time.";
+  }
+  if (sittings.length > MAX_SITTINGS_PER_DAY) {
+    return `Use at most ${MAX_SITTINGS_PER_DAY} exam times per day.`;
+  }
+  let previousEnd = null;
+  for (const [index, sitting] of sittings.entries()) {
+    const start = timeInMinutes(sitting.start);
+    const end = timeInMinutes(sitting.end);
+    if (start === null || end === null) {
+      return `Enter a start and end time for Paper ${index + 1}.`;
+    }
+    if (end <= start) {
+      return `Paper ${index + 1} must end after it starts.`;
+    }
+    if (previousEnd !== null && start < previousEnd) {
+      return `Paper ${index + 1} must start after Paper ${index} ends.`;
+    }
+    previousEnd = end;
+  }
+  return "";
+}
+
 export function getExamDates(startDate, endDate, noExamWeekdays, daysOff) {
   const start = parseIsoDate(startDate);
   const end = parseIsoDate(endDate);
@@ -37,8 +68,7 @@ export function getExamDates(startDate, endDate, noExamWeekdays, daysOff) {
   return dates;
 }
 
-// Every subject is one paper written by all its streams on the same date, and
-// a combination is one paper covering the streams of all its subjects.
+
 export function createExamPapers(subjects, classes, combinations = []) {
   const classIds = new Set(classes.map(({ id }) => id));
   const schedulable = subjects
@@ -88,7 +118,8 @@ export function createExamPapers(subjects, classes, combinations = []) {
         id: `combination:${combination.id}:${group.join(",")}`,
         subjectIds: members.map((member) => member.id),
         name: members.map((member) => member.name).join(" / "),
-        // Each stream only sees the combined subjects it actually takes.
+       
+    
         labelByClass: Object.fromEntries(
           group.map((classId) => [
             classId,
@@ -132,17 +163,9 @@ export function generateTimetable({
   if (!sittings.length) {
     return { ok: false, error: "Add at least one sitting before building the timetable." };
   }
-  if (
-    sittings.some((sitting) => {
-      const start = timeInMinutes(sitting.start);
-      const end = timeInMinutes(sitting.end);
-      return !sitting.name.trim() || start === null || end === null || end <= start;
-    })
-  ) {
-    return {
-      ok: false,
-      error: "Check each sitting has a name and a valid end time after its start time.",
-    };
+  const sittingsProblem = getSittingsProblem(sittings);
+  if (sittingsProblem) {
+    return { ok: false, error: sittingsProblem };
   }
   if (!Number.isInteger(maxPerDay) || maxPerDay < 1) {
     return { ok: false, error: "The daily paper limit must be at least one." };
@@ -243,8 +266,7 @@ export function generateTimetable({
       }
     }
   };
-  // Exact inverse of place(): a class holds at most one paper per slot and,
-  // when heavy papers are separated, at most one heavy paper per day.
+ 
   const unplace = (state, paper) => {
     const slotIndex = state.paperSlots.get(paper.id);
     const dayIndex = Math.floor(slotIndex / sittings.length);
@@ -268,6 +290,9 @@ export function generateTimetable({
       if (!canPlace(state, paper, slotIndex)) continue;
 
       const dayIndex = Math.floor(slotIndex / sittings.length);
+      // Fill earlier exam times first, so a stream's only paper of the day
+      // is not left in the afternoon with the morning empty.
+      const sittingScore = (slotIndex % sittings.length) * 5;
       const classLoads = paper.classIds.map(
         (classId) =>
           state.classDayCounts.get(dayCountKey(classId, dayIndex)) || 0,
@@ -284,6 +309,7 @@ export function generateTimetable({
         fullestClassLoad * 10 +
         totalClassLoad * 2 +
         slotLoad +
+        sittingScore +
         random();
 
       if (score < bestScore) {
@@ -332,8 +358,7 @@ export function generateTimetable({
     };
   };
 
-  // Papers keep their previous slot whenever it is still valid, so a manual
-  // move or a settings change only re-places the papers it actually affects.
+   
   const preferredSlots = new Map();
   for (const [paperId, assignment] of Object.entries(preferredAssignments)) {
     const { dayIndex, sittingIndex } = assignment || {};
@@ -376,8 +401,7 @@ export function generateTimetable({
     });
 
     let failed = false;
-    // The first half of the attempts keeps the previous layout and repairs
-    // around it; the second half ignores it in case it blocks every solution.
+    
     if (preferredSlots.size && attempt < attempts / 2) {
       const queue = [];
       for (const paper of orderedPapers) {
@@ -389,9 +413,7 @@ export function generateTimetable({
         }
       }
 
-      // Place each displaced paper in a free slot if there is one; otherwise
-      // take the slot that pushes out the fewest papers and re-queue them.
-      // Repeatedly pushed-out papers cost more, so chains do not cycle.
+     
       const pushCounts = new Map();
       let steps = 0;
       while (queue.length) {
