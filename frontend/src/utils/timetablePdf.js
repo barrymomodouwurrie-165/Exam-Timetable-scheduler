@@ -108,7 +108,7 @@ function spanDates(body, rowsPerDay) {
 function drawTable(
   doc,
   autoTable,
-  { head, body, rowsPerDay, startY, fontSize, rowHeight },
+  { head, body, rowsPerDay, startY, fontSize, rowHeight, columnWidths },
 ) {
   const columnCount = head.length;
   const padding = fontSize * 0.25;
@@ -126,6 +126,8 @@ function drawTable(
     startY,
     margin: { left: MARGIN, right: MARGIN, bottom: MARGIN + FOOTER_SPACE },
     tableWidth: "auto",
+    // Never split a row, or a day's rows, across two pages.
+    rowPageBreak: "avoid",
     theme: "grid",
     styles: {
       font: "helvetica",
@@ -144,15 +146,24 @@ function drawTable(
       halign: "center",
     },
     bodyStyles: { minCellHeight: rowHeight },
-    // Stripe whole days, so a day's papers share one background.
+    // Pages after the first reuse the first page's column widths, so the
+    // columns line up from page to page.
     columnStyles: {
-      0: { fontStyle: "bold", fillColor: SURFACE_VARIANT, cellWidth: dateWidth },
+      ...Object.fromEntries(
+        (columnWidths || []).map((width, index) => [index, { cellWidth: width }]),
+      ),
+      0: {
+        fontStyle: "bold",
+        fillColor: SURFACE_VARIANT,
+        cellWidth: columnWidths?.[0] ?? dateWidth,
+      },
       [columnCount - 1]: {
-        cellWidth: timeWidth,
+        cellWidth: columnWidths?.[columnCount - 1] ?? timeWidth,
         fontSize: timeFontSize,
         halign: "center",
       },
     },
+    // Stripe whole days, so a day's papers share one background.
     didParseCell: (data) => {
       if (
         data.section === "body" &&
@@ -193,39 +204,84 @@ export async function createTimetablePdf({
   const pageHeight = newDoc().internal.pageSize.getHeight();
   const tableBottom = pageHeight - MARGIN - FOOTER_SPACE;
 
-  const render = (fontSize, rowHeight = 0) => {
+  // Group the rows by day; a day's rows always stay together on one page.
+  const days = [];
+  for (let index = 0; index < body.length; index += rowsPerDay) {
+    days.push(body.slice(index, index + rowsPerDay));
+  }
+
+  // Draw the days on pages, one list of days per page.
+  const render = ({ fontSize, pages, perDay = rowsPerDay, rowHeight = 0, columnWidths }) => {
     const doc = newDoc();
     const startY = drawHeading(doc, { schoolName, title, periodLabel });
-    const table = drawTable(doc, autoTable, {
-      head,
-      body,
-      rowsPerDay,
-      startY,
-      fontSize,
-      rowHeight,
+    const tables = pages.map((pageDays, index) => {
+      if (index > 0) doc.addPage();
+      return drawTable(doc, autoTable, {
+        head,
+        body: pageDays.flat(),
+        rowsPerDay: perDay,
+        startY: index === 0 ? startY : MARGIN,
+        fontSize,
+        rowHeight,
+        columnWidths,
+      });
     });
     return {
       doc,
-      table,
+      tables,
       startY,
-      fits: doc.getNumberOfPages() === 1 && wordsFit(doc, table, fontSize),
+      pageCount: doc.getNumberOfPages(),
+      wordsFit: tables.every((table) => wordsFit(doc, table, fontSize)),
     };
   };
 
+  // Use the text size the timetable would have with one paper a day: the
+  // largest font at which one row per day fits on a single page. More
+  // papers a day then take more pages instead of making the text smaller.
+  const oneRowPerDay = [days.map((dayRows) => [dayRows[0]])];
   let fontSize = LARGEST_FONT;
-  let result = render(fontSize);
-  while (!result.fits && fontSize > SMALLEST_FONT) {
-    fontSize -= 0.5;
-    result = render(fontSize);
+  let result;
+  for (; ; fontSize -= 0.5) {
+    const single = render({ fontSize, pages: oneRowPerDay, perDay: 1 });
+    result = render({ fontSize, pages: [days] });
+    const fits = single.pageCount === 1 && single.wordsFit && result.wordsFit;
+    if (fits || fontSize <= SMALLEST_FONT) break;
   }
 
-  if (result.fits && body.length > 0) {
-    const headHeight = result.table.head[0].height;
-    let rowHeight = (tableBottom - result.startY - headHeight) / body.length;
-    
+  // Share the days evenly between the pages the timetable needs, so the
+  // last page is not left with a single day.
+  let pages = [days];
+  let columnWidths;
+  if (result.pageCount > 1 && days.length > 1) {
+    columnWidths = result.tables[0].columns.map((column) => column.width);
+    for (let pageCount = result.pageCount; pageCount <= days.length; pageCount += 1) {
+      const split = Array.from({ length: pageCount }, (_, page) =>
+        days.slice(
+          Math.round((page * days.length) / pageCount),
+          Math.round(((page + 1) * days.length) / pageCount),
+        ),
+      );
+      const balanced = render({ fontSize, pages: split, columnWidths });
+      if (balanced.pageCount === pageCount) {
+        pages = split;
+        result = balanced;
+        break;
+      }
+    }
+  }
+
+  // Stretch the rows to fill the pages, at the same height on every page.
+  if (body.length > 0) {
+    const headHeight = result.tables[0].head[0].height;
+    let rowHeight = Math.min(
+      ...pages.map((pageDays, index) => {
+        const top = index === 0 ? result.startY : MARGIN;
+        return (tableBottom - top - headHeight) / pageDays.flat().length;
+      }),
+    );
     for (let attempt = 0; attempt < 20; attempt += 1) {
-      const stretched = render(fontSize, rowHeight);
-      if (stretched.fits) {
+      const stretched = render({ fontSize, pages, rowHeight, columnWidths });
+      if (stretched.pageCount === pages.length && stretched.wordsFit) {
         result = stretched;
         break;
       }

@@ -14,6 +14,7 @@ import {
   hashPassword,
   verifyPassword,
 } from "../utils/passwords.js";
+import { ACCESS_MESSAGES, getAccessState } from "../utils/access.js";
 
 const router = Router();
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -42,7 +43,15 @@ function readEmail(value) {
 }
 
 function publicSchool(school) {
-  return { _id: String(school._id), name: school.name, email: school.email };
+  const accessState = getAccessState(school);
+  return {
+    _id: String(school._id),
+    name: school.name,
+    email: school.email,
+    accessState,
+    accessMessage: ACCESS_MESSAGES[accessState] || "",
+    subscriptionEndsAt: school.subscriptionEndsAt || null,
+  };
 }
 
 router.post("/register", async (req, res) => {

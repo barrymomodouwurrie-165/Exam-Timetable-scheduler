@@ -17,6 +17,16 @@ const ICONS = {
   layers: "M12 3 3 8l9 5 9-5-9-5ZM3 13l9 5 9-5",
   mail: "M4 6h16v12H4V6ZM4 7l8 6 8-6",
   scale: "M12 4v16M8 20h8M5 8h14M5 8l-2.5 6a3 3 0 0 0 5 0L5 8ZM19 8l-2.5 6a3 3 0 0 0 5 0L19 8Z",
+  search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4",
+  school: "M3 9l9-5 9 5-9 5-9-5ZM7 11.5V16c0 1.5 2.2 3 5 3s5-1.5 5-3v-4.5M21 9v5",
+  hourglass: "M7 3h10M7 21h10M8 3v3a4 4 0 0 0 8 0V3M8 21v-3a4 4 0 0 1 8 0v3",
+  alert: "M12 9v4M12 17h.01M10.3 4.2 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z",
+  logout: "M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11",
+  external: "M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4",
+  activity: "M3 12h4l3-8 4 16 3-8h4",
+  note: "M5 4h10l4 4v12H5V4ZM15 4v4h4M9 13h6M9 17h4",
+  pause: "M9 5v14M15 5v14",
+  play: "M7 5l12 7-12 7V5Z",
 };
 
 export function Icon({ name, className = "w-4 h-4" }) {

@@ -4,6 +4,7 @@ import {
   createSchoolScopedApi,
   getCurrentSchool,
   registerSchool,
+  setAccessDeniedHandler,
   setUnauthorizedHandler,
   signIn,
   signOut,
@@ -158,4 +159,32 @@ test("an expired access token is refreshed once and the request retried", async 
 
   assert.equal(calls.filter((path) => path === "/auth/refresh").length, 1);
   assert.equal(calls.filter((path) => path.endsWith("/timetables")).length, 4);
+});
+
+test("a request refused for an inactive account reports the access state", async () => {
+  const reports = [];
+  setAccessDeniedHandler((report) => reports.push(report));
+
+  try {
+    await withMockFetch(
+      async () =>
+        jsonResponse(
+          { error: "Your subscription has ended.", accessState: "expired" },
+          402,
+        ),
+      async () => {
+        const api = createSchoolScopedApi("school-123");
+        await assert.rejects(
+          api.updateTimetable("t-1", {}),
+          (error) => error.status === 402 && /subscription has ended/.test(error.message),
+        );
+      },
+    );
+  } finally {
+    setAccessDeniedHandler(null);
+  }
+
+  assert.deepEqual(reports, [
+    { accessState: "expired", message: "Your subscription has ended." },
+  ]);
 });

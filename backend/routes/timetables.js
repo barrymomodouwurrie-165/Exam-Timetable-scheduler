@@ -1,6 +1,9 @@
 import { Router } from "express";
 import mongoose from "mongoose";
-import { requireSchool } from "../middleware/auth.js";
+import {
+  requireActiveSubscription,
+  requireSchool,
+} from "../middleware/auth.js";
 import Timetable from "../models/Timetable.js";
 
 const router = Router({ mergeParams: true });
@@ -45,7 +48,7 @@ router.use(requireSchool, (req, res, next) => {
 
   req.schoolId = req.school._id;
   next();
-});
+}, requireActiveSubscription);
 
 router.get("/", async (req, res) => {
   const timetables = await Timetable.find({ schoolId: req.schoolId })

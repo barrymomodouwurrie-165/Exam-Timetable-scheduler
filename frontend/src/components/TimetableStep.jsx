@@ -295,18 +295,24 @@ function TimetableStep({
     setDownloading(true);
     setDownloadError("");
     try {
+      // Spare days at the end of the period have no papers, so leave them
+      // off the printed timetable.
+      const lastUsedDay = assignedPapers.findLastIndex((day) =>
+        day.some((papersInSlot) => papersInSlot.length),
+      );
+      const printedDates = dates.slice(0, lastUsedDay + 1);
       await downloadTimetablePdf({
         schoolName,
         title: timetableTitle(gradeName, examTitle),
-        periodLabel: dates.length
-          ? `${formatFullDay(dates[0])} to ${formatFullDay(dates.at(-1))}  ·  ${dates.length} exam ${dates.length === 1 ? "day" : "days"}`
+        periodLabel: printedDates.length
+          ? `${formatFullDay(printedDates[0])} to ${formatFullDay(printedDates.at(-1))}  ·  ${printedDates.length} exam ${printedDates.length === 1 ? "day" : "days"}`
           : "",
         head: [
           "Date",
           ...classes.map((schoolClass) => schoolClass.name || "Unnamed stream"),
           "Time / Duration",
         ],
-        body: dates.flatMap((date, dayIndex) =>
+        body: printedDates.flatMap((date, dayIndex) =>
           sittings.map((_, sittingIndex) => [
             formatPdfDay(date),
             ...classes.map((schoolClass) => {

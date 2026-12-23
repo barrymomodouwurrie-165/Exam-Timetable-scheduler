@@ -1,5 +1,11 @@
 import jwt from "jsonwebtoken";
+import Admin from "../models/Admin.js";
 import School from "../models/School.js";
+import {
+  ACCESS_MESSAGES,
+  canUseTimetables,
+  getAccessState,
+} from "../utils/access.js";
 
 const ACCESS_COOKIE = "ets_access";
 const REFRESH_COOKIE = "ets_refresh";
@@ -7,6 +13,9 @@ const ACCESS_LIFETIME_SECONDS = 15 * 60;
 const REFRESH_LIFETIME_SECONDS = 7 * 24 * 60 * 60;
 // The refresh cookie is only sent to the auth routes, not with every request.
 const REFRESH_COOKIE_PATH = "/api/auth";
+const ADMIN_COOKIE = "ets_admin";
+const ADMIN_COOKIE_PATH = "/api/admin";
+const ADMIN_LIFETIME_SECONDS = 8 * 60 * 60;
 
 function cookieOptions(path) {
   const sameSite = (process.env.COOKIE_SAME_SITE || "lax").toLowerCase();
@@ -27,10 +36,11 @@ function getSecret(name) {
 }
 
 export function assertAuthConfigured() {
-  getSecret("ACCESS_TOKEN");
-  getSecret("REFRESH_TOKEN");
-  if (process.env.ACCESS_TOKEN === process.env.REFRESH_TOKEN) {
-    throw new Error("ACCESS_TOKEN and REFRESH_TOKEN must be different.");
+  const secrets = ["ACCESS_TOKEN", "REFRESH_TOKEN", "ADMIN_TOKEN"].map(getSecret);
+  if (new Set(secrets).size !== secrets.length) {
+    throw new Error(
+      "ACCESS_TOKEN, REFRESH_TOKEN and ADMIN_TOKEN must all be different.",
+    );
   }
 }
 
@@ -106,6 +116,54 @@ export async function refreshSession(req, res) {
   }
   startSession(res, school._id);
   return school;
+}
+
+export function requireActiveSubscription(req, res, next) {
+  const accessState = getAccessState(req.school);
+  if (!canUseTimetables(accessState, req.method)) {
+    return res.status(402).json({
+      error: ACCESS_MESSAGES[accessState],
+      accessState,
+    });
+  }
+  next();
+}
+
+function verifyToken(token, secretName) {
+  if (!token) return null;
+  try {
+    return jwt.verify(token, getSecret(secretName), { algorithms: ["HS256"] });
+  } catch {
+    return null;
+  }
+}
+
+export function startAdminSession(res, adminId) {
+  const token = jwt.sign({ sub: String(adminId) }, getSecret("ADMIN_TOKEN"), {
+    algorithm: "HS256",
+    expiresIn: ADMIN_LIFETIME_SECONDS,
+  });
+  res.cookie(ADMIN_COOKIE, token, {
+    ...cookieOptions(ADMIN_COOKIE_PATH),
+    maxAge: ADMIN_LIFETIME_SECONDS * 1000,
+  });
+}
+
+export function endAdminSession(_req, res) {
+  res.clearCookie(ADMIN_COOKIE, cookieOptions(ADMIN_COOKIE_PATH));
+}
+
+export async function requireAdmin(req, res, next) {
+  const adminId = verifyToken(readCookie(req, ADMIN_COOKIE), "ADMIN_TOKEN")?.sub;
+  const admin = /^[a-f\d]{24}$/i.test(adminId || "")
+    ? await Admin.findById(adminId)
+    : null;
+  if (!admin) {
+    endAdminSession(req, res);
+    return res.status(401).json({ error: "Please sign in as an admin." });
+  }
+  req.admin = admin;
+  next();
 }
 
 const MAX_FAILED_SIGN_INS = 10;

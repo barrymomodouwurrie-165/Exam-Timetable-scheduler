@@ -1,5 +1,6 @@
 import cors from "cors";
 import express from "express";
+import adminRouter from "./routes/admin.js";
 import authRouter from "./routes/auth.js";
 import timetablesRouter from "./routes/timetables.js";
 
@@ -18,6 +19,7 @@ app.use(express.json({ limit: "1mb" }));
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok" });
 });
+app.use("/api/admin", adminRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/schools/:schoolId/timetables", timetablesRouter);
 app.use((_req, res) => {

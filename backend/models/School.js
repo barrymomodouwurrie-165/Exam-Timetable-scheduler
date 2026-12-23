@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { SCHOOL_STATUSES } from "../utils/access.js";
 
 const schoolSchema = new mongoose.Schema(
   {
@@ -11,6 +12,15 @@ const schoolSchema = new mongoose.Schema(
     },
     // Never returned by queries unless explicitly selected.
     passwordHash: { type: String, required: true, select: false },
+    status: {
+      type: String,
+      enum: SCHOOL_STATUSES,
+      default: "pending",
+      index: true,
+    },
+    subscriptionEndsAt: { type: Date, default: null },
+    approvedAt: { type: Date, default: null },
+    adminNotes: { type: String, default: "", maxlength: 2000 },
   },
   { timestamps: true },
 );
@@ -31,5 +41,15 @@ schoolSchema.set("toJSON", {
 
 const School =
   mongoose.models.School || mongoose.model("School", schoolSchema);
+
+export async function activateExistingSchools() {
+  const { modifiedCount } = await School.collection.updateMany(
+    { status: { $exists: false } },
+    { $set: { status: "active", approvedAt: new Date() } },
+  );
+  if (modifiedCount) {
+    console.log(`Marked ${modifiedCount} existing school(s) as active.`);
+  }
+}
 
 export default School;

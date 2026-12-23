@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   getCurrentSchool,
+  setAccessDeniedHandler,
   setUnauthorizedHandler,
   signOut,
 } from "./api/client.js";
+import AccessScreen from "./components/AccessScreen.jsx";
 import AuthScreen from "./components/AuthScreen.jsx";
+import AdminPage from "./pages/AdminPage.jsx";
 import LandingPage from "./pages/LandingPage.jsx";
 import SettingsPage from "./pages/SettingsPage";
 
@@ -37,8 +40,7 @@ function useHashView() {
   return [view, navigate];
 }
 
-function App() {
-  const [view, navigate] = useHashView();
+function SchoolApp({ view, navigate }) {
   const [school, setSchool] = useState(null);
   const [status, setStatus] = useState("loading");
   const [notice, setNotice] = useState("");
@@ -70,6 +72,15 @@ function App() {
     });
     return () => setUnauthorizedHandler(null);
   }, [navigate]);
+
+  useEffect(() => {
+    setAccessDeniedHandler(({ accessState, message }) => {
+      setSchool((current) =>
+        current ? { ...current, accessState, accessMessage: message } : current,
+      );
+    });
+    return () => setAccessDeniedHandler(null);
+  }, []);
 
   const handleSignedIn = useCallback(
     (signedInSchool) => {
@@ -136,10 +147,29 @@ function App() {
     );
   }
 
+  if (school.accessState !== "active") {
+    return (
+      <AccessScreen
+        school={school}
+        onSchoolChange={setSchool}
+        onSignOut={handleSignOut}
+      />
+    );
+  }
+
   // Keyed by school so a different account always starts from fresh state.
   return (
     <SettingsPage key={school._id} school={school} onSignOut={handleSignOut} />
   );
+}
+
+function App() {
+  const [view, navigate] = useHashView();
+
+  if (view === "admin") {
+    return <AdminPage onExit={() => navigate("")} />;
+  }
+  return <SchoolApp view={view} navigate={navigate} />;
 }
 
 export default App;

@@ -9,6 +9,12 @@ export function setUnauthorizedHandler(handler) {
   unauthorizedHandler = handler;
 }
 
+let accessDeniedHandler = null;
+
+export function setAccessDeniedHandler(handler) {
+  accessDeniedHandler = handler;
+}
+
 let refreshInFlight = null;
 
 
@@ -80,6 +86,12 @@ async function request(
     if (response.status === 401 && reportUnauthorized) {
       unauthorizedHandler?.();
     }
+    if (response.status === 402 && payload?.accessState) {
+      accessDeniedHandler?.({
+        accessState: payload.accessState,
+        message: payload.error || "",
+      });
+    }
     const error = new Error(
       payload?.error || `API request failed (${response.status}).`,
     );
@@ -88,6 +100,15 @@ async function request(
   }
 
   return payload;
+}
+
+export function apiRequest(path, { method, body } = {}) {
+  return request(path, {
+    method,
+    body,
+    reportUnauthorized: false,
+    refreshOnUnauthorized: false,
+  });
 }
 
 function requireSchool(school) {
